@@ -213,7 +213,7 @@ export class SaleReconciliationEventHandler {
           if (
             !s ||
             s.status !== 'open' ||
-            s.deviceId !== e.device_id ||
+            (s.sharedState ? !Object.hasOwn(s.sharedState.members,e.device_id) || !!s.sharedState.finishes[e.device_id] : s.deviceId !== e.device_id) ||
             s.createdEventId !== r.opening_event_id ||
             BigInt(r.occurred_at_ms) < BigInt(s.openedAtMs)
           )
@@ -243,7 +243,7 @@ export class SaleReconciliationEventHandler {
       if (
         opening.syncStatus !== EventSyncStatus.SYNCED ||
         !session ||
-        session.deviceId !== loser.deviceId ||
+        (session.sharedState ? !Object.hasOwn(session.sharedState.members,loser.deviceId) : session.deviceId !== loser.deviceId) ||
         session.createdEventId !== x.opening_event_id
       )
         return outcome(

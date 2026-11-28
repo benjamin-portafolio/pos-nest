@@ -44,6 +44,11 @@ export class RecoveryAdminGuard implements CanActivate {
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    return this.authorize(context.switchToHttp().getRequest<Request>().headers.authorization);
+  }
+
+  /** Reuse the configured administrator verifier without replacing the operational sync token. */
+  async authorize(authorization: string | undefined): Promise<boolean> {
     const passwordHash = this.config.get<string>(ADMIN_PASSWORD_HASH_KEY);
     const legacyHash = this.config.get<string>(ADMIN_LEGACY_HASH_KEY);
     // A configured password always wins, even if invalid: never fall back to an old secret.
@@ -53,9 +58,7 @@ export class RecoveryAdminGuard implements CanActivate {
     } else if (!legacyHash || !/^[0-9a-f]{64}$/.test(legacyHash)) {
       recoveryError(503, 'recovery_admin_not_configured');
     }
-    const secret = this.secret(
-      context.switchToHttp().getRequest<Request>().headers.authorization,
-    );
+    const secret = this.secret(authorization);
     if (passwordHash !== undefined && passwordHash !== null) {
       let matches: boolean;
       try {

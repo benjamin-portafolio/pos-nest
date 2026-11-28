@@ -13,6 +13,7 @@ import { VentaConfirmadaPayload } from '../sync/payloads/venta-confirmada.payloa
 import { VentaAnuladaPayload } from '../sync/payloads/venta-anulada.payload';
 import { DevolucionVentaRegistradaPayload } from '../sync/payloads/devolucion-venta-registrada.payload';
 import { OperacionVentaConciliadaPayload } from '../sync/payloads/operacion-venta-conciliada.payload';
+import { CajaCompartidaActualizadaPayload } from '../sync/payloads/caja-compartida-actualizada.payload';
 import { CajaAbiertaPayload } from '../sync/payloads/caja-abierta.payload';
 import { CajaCerradaPayload } from '../sync/payloads/caja-cerrada.payload';
 import { validateRecoveryCatalog } from './recovery-catalog-validation';
@@ -124,6 +125,7 @@ export class RecoveryValidationService {
       VentaAnuladaPayload,
       DevolucionVentaRegistradaPayload,
       OperacionVentaConciliadaPayload,
+      CajaCompartidaActualizadaPayload,
       CajaAbiertaPayload,
       CajaCerradaPayload,
     ];

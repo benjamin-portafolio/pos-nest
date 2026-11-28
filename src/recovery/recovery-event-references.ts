@@ -1,3 +1,4 @@
+import { CajaCompartidaActualizadaPayload } from '../sync/payloads/caja-compartida-actualizada.payload';
 import { SupplierReceiptConfirmedPayload } from '../sync/payloads/supplier-receipt-confirmed-payload';
 import { SupplierOrderDraftSavedPayload } from '../sync/payloads/supplier-order-draft-saved-payload';
 import { VentaConfirmadaPayload } from '../sync/payloads/venta-confirmada.payload';
@@ -224,7 +225,7 @@ export function recoveryEventReferences(
   }
   if (e.event_type === OperacionVentaConciliadaPayload.eventType)
     refs.push(...OperacionVentaConciliadaPayload.fromJson(e.payload).refs());
-  if (e.event_type === CajaAbiertaPayload.eventType)
+  if (e.event_type === CajaAbiertaPayload.eventType || (e.event_type===CajaCompartidaActualizadaPayload.eventType && CajaCompartidaActualizadaPayload.fromJson(e.payload).action==='subscribe'))
     add('cash_device', e.device_id, 'requires_unique');
   if (
     [

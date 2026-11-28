@@ -67,6 +67,7 @@ export const SCHEMA_FINGERPRINT_SQL = `SELECT encode(sha256(convert_to(string_ag
 ) s`;
 
 export const ADMITTED_MIGRATIONS = [
+  'AddSharedCash1795737600000',
   'CreateSyncConflicts1783382400000',
   'CreateInventoryResources1787140800000',
   'AddProductSaleConfiguration1787227200000',

@@ -1,3 +1,5 @@
+import { validateRecoverySharedCash } from './recovery-shared-cash-validation';
+import { CajaCompartidaActualizadaPayload } from '../sync/payloads/caja-compartida-actualizada.payload';
 import { EntityManager } from 'typeorm';
 import { CajaAbiertaPayload } from '../sync/payloads/caja-abierta.payload';
 import { CajaCerradaPayload } from '../sync/payloads/caja-cerrada.payload';
@@ -31,20 +33,50 @@ export async function validateRecoveryCash(m: EntityManager) {
       id,
       'opening_envelope',
     );
+    for (const release of p.releaseEventIds) await event(m, release, open);
     if (p.previousCloseEventId) {
       const prior = await event(m, p.previousCloseEventId, open);
-      check(
-        prior.event_type === CajaCerradaPayload.eventType &&
+      if (prior.event_type === CajaCerradaPayload.eventType)
+        check(
           prior.device_id === open.device_id,
-        'cash_sessions',
-        id,
-        'previous_close',
-      );
+          'cash_sessions',
+          id,
+          'previous_close',
+        );
+      else {
+        const [previous] = await m.query(
+          'SELECT shared_state FROM cash_sessions WHERE id=$1',
+          [prior.aggregate_id],
+        );
+        const state = previous?.shared_state;
+        check(
+          prior.event_type === CajaCompartidaActualizadaPayload.eventType &&
+            ['reconcile', 'exception'].includes(prior.payload.action) &&
+            state &&
+            Object.hasOwn(state.members, open.device_id) &&
+            state.final_event_id === prior.event_id &&
+            state.finishes[open.device_id] &&
+            p.releaseEventIds.includes(state.finishes[open.device_id].event_id),
+          'cash_sessions',
+          id,
+          'previous_participation_release',
+        );
+      }
     }
     const [session] = await m.query('SELECT * FROM cash_sessions WHERE id=$1', [
       id,
     ]);
     check(session, 'cash_sessions', id, 'missing_projection');
+    if (p.sharedName) {
+      await validateRecoverySharedCash(m, session, open);
+      continue;
+    }
+    check(
+      session.shared_state == null,
+      'cash_sessions',
+      id,
+      'individual_shared_state',
+    );
     const closes = await m.query(
       "SELECT * FROM events WHERE aggregate_id=$1 AND event_type='caja_cerrada' AND sync_status='synced' ORDER BY server_sequence",
       [id],
@@ -206,8 +238,11 @@ export async function validateRecoveryCash(m: EntityManager) {
     check(
       session &&
         session.created_event_id === open.event_id &&
-        session.device_id === e.device_id &&
+        (session.shared_state
+          ? !!session.shared_state.members[e.device_id]
+          : session.device_id === e.device_id) &&
         (session.status === 'open' ||
+          session.shared_state?.exception_reason ||
           BigInt(session.last_server_sequence) > BigInt(e.server_sequence)),
       'cash_movements',
       p.cash.movementId,

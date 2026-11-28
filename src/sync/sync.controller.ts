@@ -1,3 +1,5 @@
+import { UseGuards, BadRequestException } from '@nestjs/common';
+import { CashSupervisorGuard } from './cash-supervisor.guard';
 import { ServerStateService } from '../recovery/server-state.service';
 import { Body, Controller, Get, Post, Query, Optional } from '@nestjs/common';
 import type {
@@ -50,6 +52,13 @@ export class SyncController {
         Number(state.baseline_high_watermark),
       ),
     };
+  }
+
+  @Post('cash/exception')
+  @UseGuards(CashSupervisorGuard)
+  cashException(@Body() body: PushEventsDto): Promise<PushEventsResponseDto> {
+    if(body?.events?.length!==1 || body.events[0].event_type!=='caja_compartida_actualizada' || body.events[0].payload?.action!=='exception') throw new BadRequestException('Solo una finalización excepcional.');
+    return this.syncService.pushEvents(body,true);
   }
 
   @Post('push')

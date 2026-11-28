@@ -256,7 +256,7 @@ export async function validateRecoveryReconciliations(
         check(
           session &&
             session.created_event_id === opening.event_id &&
-            session.device_id === e.device_id,
+            (session.shared_state ? !!session.shared_state.members[e.device_id] : session.device_id === e.device_id),
           'sale_reconciliation_effects',
           x.effect_id,
           'cash_identity',

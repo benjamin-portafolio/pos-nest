@@ -15,6 +15,7 @@ import { cashDuplicateMatches } from './payloads/cash-event-identity';
 import { CashOperationPayload } from './payloads/cash-operation.payload';
 import { CashEventHandler } from './cash-event.handler';
 import { AccountBalanceBaselineEventHandler } from './account-balance-baseline-event.handler';
+import { CajaCompartidaActualizadaPayload } from './payloads/caja-compartida-actualizada.payload';
 import { CajaAbiertaPayload } from './payloads/caja-abierta.payload';
 import { CajaCerradaPayload } from './payloads/caja-cerrada.payload';
 import { AbonoClienteEventHandler } from './abono-cliente-event.handler';
@@ -153,6 +154,7 @@ export class SyncService {
     return {
       status: 'ok',
       capabilities: [
+        ...(this.cashEventHandler ? ['shared_cash_v1'] : []),
         'offer_pricing_v2',
         'product_suppliers_v1',
         'supplier_replenishment_v1',
@@ -168,7 +170,7 @@ export class SyncService {
     };
   }
 
-  async pushEvents(body: PushEventsDto): Promise<PushEventsResponseDto> {
+  async pushEvents(body: PushEventsDto, allowCashException = false): Promise<PushEventsResponseDto> {
     if (!body || !Array.isArray(body.events)) {
       throw new BadRequestException(
         'El body debe incluir events como arreglo.',
@@ -179,7 +181,7 @@ export class SyncService {
     const acceptedEvents: EventEntity[] = [];
 
     for (const event of body.events) {
-      const result = await this.processEvent(body.device_id, event);
+      const result = await this.processEvent(body.device_id, event, allowCashException);
       results.push(result);
 
       if (result.status === 'accepted') {
@@ -378,6 +380,7 @@ export class SyncService {
   private async processEvent(
     requestDeviceId: string,
     event: PushEventDto,
+    allowCashException = false,
   ): Promise<PushEventResultDto> {
     if (isSaleAdjustment(event?.event_type)) {
       const error = this.validateBaseEvent(requestDeviceId, event);
@@ -544,7 +547,7 @@ export class SyncService {
                 );
           }
         }
-        if (isCashEvent) return this.cashEventHandler!.apply(manager, event);
+        if (isCashEvent) return this.cashEventHandler!.apply(manager, event, allowCashException);
         const applyOperation = () => {
           if (isAdjustment)
             return this.saleAdjustmentEventHandler!.apply(manager, event);
@@ -771,6 +774,7 @@ export class SyncService {
     if (
       event.event_type !== 'espacio_creado' &&
       !isSaleAdjustment(event.event_type) &&
+      event.event_type !== CajaCompartidaActualizadaPayload.eventType &&
       event.event_type !== CajaAbiertaPayload.eventType &&
       event.event_type !== CajaCerradaPayload.eventType &&
       event.event_type !== CategoriaFinancieraCreadaPayload.eventType &&

@@ -25,6 +25,14 @@ const recognizedSourceV11Fingerprints = new Set([
   'ff1119d4d3c32ceb53f0ac5914e4fcce5bd528e20e528bf23d7aa025f3d92ebd',
 ]);
 
+// Shared cash v12: actual Drift creation and all accredited v8-v11 migrations.
+const recognizedSourceV12Fingerprints = new Set([
+  '456519c74d37d0d18f1ce6fe8e920bad38819158d460d1d55b336366d6504250',
+  '68d89a00fff1a8171f133187228fdb496ab272b340a6d290a57fed9d735e5b8a',
+  '8b5ca9aa8625c996afd082ee764db323ff0aadb3de9d0668f681aa8b49302883',
+  '089b41e1d97f1586a6070f312fb5ccfdd0ff37761c2f630aba637236272ddc46',
+]);
+
 /** Reads one transport chunk at a time; typed rows stay private and durable in PG. */
 @Injectable()
 export class RecoveryStagingService {
@@ -39,6 +47,10 @@ export class RecoveryStagingService {
     // Exact physical signature produced and verified by S3, rather than accepting any version integer.
     if (
       !(
+        (manifest.source.schema_version === 12 &&
+          recognizedSourceV12Fingerprints.has(
+            manifest.source.schema_fingerprint,
+          )) ||
         (manifest.source.schema_version === 10 &&
           recognizedSourceV10Fingerprints.has(
             manifest.source.schema_fingerprint,
@@ -143,19 +155,23 @@ export class RecoveryStagingService {
       entity === 'product_variants' &&
       !Object.hasOwn(row, 'current_supplier_id') &&
       !Object.hasOwn(row, 'target_stock_atomic');
+    const legacyCash =
+      entity === 'cash_sessions' && !Object.hasOwn(row, 'shared_state');
     this.fields(
       entity,
       row,
       Object.keys(columns).filter(
         (k) =>
-          !legacyReplenishment ||
-          !['current_supplier_id', 'target_stock_atomic'].includes(k),
+          !(legacyCash && k === 'shared_state') &&
+          (!legacyReplenishment ||
+            !['current_supplier_id', 'target_stock_atomic'].includes(k)),
       ),
     );
     for (const [key, type] of Object.entries(columns)) {
       const v = row[key];
       if (
         v === null ||
+        (legacyCash && key === 'shared_state' && v === undefined) ||
         (legacyReplenishment &&
           v === undefined &&
           ['current_supplier_id', 'target_stock_atomic'].includes(key))

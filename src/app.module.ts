@@ -1,6 +1,8 @@
+import { CashSupervisorGuard } from './sync/cash-supervisor.guard';
 import { RecoveryAdministrationController } from './recovery/recovery-administration.controller';
 import { RecoveryAdministrationService } from './recovery/recovery-administration.service';
 import { RecoveryAdminGuard } from './recovery/recovery-admin.guard';
+import { AddSharedCash1795737600000 } from './migrations/1795737600000-AddSharedCash';
 import { CreateSupplierOrders1795046400000 } from './migrations/1795046400000-CreateSupplierOrders';
 import { SupplierOrderEntity } from './entities/supplier-order.entity';
 import { SupplierOrderItemEntity } from './entities/supplier-order-item.entity';
@@ -111,6 +113,7 @@ import { FinancialReportController } from './reports/financial-report.controller
         synchronize: false,
         // Registro para ejecución explícita; nunca ejecutar migraciones al arrancar.
         migrations: [
+          AddSharedCash1795737600000,
           CreateSupplierOrders1795046400000,
           CreateRecoveryProtocol1794096000000,
           CreateRecoveryDataset1794182400000,
@@ -180,6 +183,7 @@ import { FinancialReportController } from './reports/financial-report.controller
   providers: [
     RecoveryAdministrationService,
     RecoveryAdminGuard,
+    CashSupervisorGuard,
     RecoveryRuntimePolicyService,
     ConnectionAttemptService,
     RecoverySessionService,
