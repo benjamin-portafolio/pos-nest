@@ -225,8 +225,21 @@ export function recoveryEventReferences(
   }
   if (e.event_type === OperacionVentaConciliadaPayload.eventType)
     refs.push(...OperacionVentaConciliadaPayload.fromJson(e.payload).refs());
-  if (e.event_type === CajaAbiertaPayload.eventType || (e.event_type===CajaCompartidaActualizadaPayload.eventType && CajaCompartidaActualizadaPayload.fromJson(e.payload).action==='subscribe'))
+  if (e.event_type === CajaAbiertaPayload.eventType)
     add('cash_device', e.device_id, 'requires_unique');
+  if (e.event_type === CajaCompartidaActualizadaPayload.eventType) {
+    const sharedEvent = e as {
+      payload: Record<string, unknown>;
+      aggregate_id: string;
+      device_id: string;
+    };
+    const p = CajaCompartidaActualizadaPayload.fromJson(sharedEvent.payload);
+    // CajaCommandService declara ambas relaciones: modifica la sesión y usa
+    // su apertura existente. La recuperación conserva esa evidencia local.
+    add('cash_session', sharedEvent.aggregate_id, 'uses');
+    if (p.action === 'subscribe')
+      add('cash_device', sharedEvent.device_id, 'requires_unique');
+  }
   if (
     [
       VentaConfirmadaPayload.eventType,
