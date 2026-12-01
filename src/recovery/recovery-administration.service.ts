@@ -78,6 +78,56 @@ export class RecoveryAdministrationService {
     });
   }
 
+  /** Read the existing event log; never mutate business data or sync status. */
+  events(a: RecoveryAdminAccess, before: unknown) {
+    if (
+      before !== undefined &&
+      (typeof before !== 'string' ||
+        !/^(0|[1-9][0-9]{0,18})$/.test(before) ||
+        BigInt(before) > 9223372036854775807n)
+    )
+      recoveryError(400, 'invalid_admin_cursor');
+    return this.atDestination(a, false, async (m, s) => {
+      if (s.mode === 'recovering') recoveryError(423, 'server_recovering');
+      const rows = await m.query<Record<string, unknown>[]>(
+        `SELECT event_id,aggregate_type,aggregate_id,event_type,device_id,user_id,
+          server_sequence::text,created_at_local,created_at_server,sync_status,rejection_reason
+         FROM events ${before === undefined ? '' : 'WHERE server_sequence < $1::bigint'}
+         ORDER BY events.server_sequence DESC LIMIT 31`,
+        before === undefined ? [] : [before],
+      );
+      const events = rows.slice(0, 30);
+      return {
+        protocol_version: 1,
+        server_instance_id: s.server_instance_id,
+        generation_id: s.generation_id,
+        events,
+        next_before: rows.length > 30 ? events[29].server_sequence : null,
+      };
+    });
+  }
+
+  event(a: RecoveryAdminAccess, id: string) {
+    if (!isUuid(id)) recoveryError(400, 'invalid_event_id');
+    return this.atDestination(a, false, async (m, s) => {
+      if (s.mode === 'recovering') recoveryError(423, 'server_recovering');
+      const [event] = await m.query<Record<string, unknown>[]>(
+        `SELECT event_id,
+          CASE WHEN octet_length(payload::text) <= 1048576 THEN payload ELSE NULL END AS payload,
+          octet_length(payload::text) > 1048576 AS payload_omitted
+         FROM events WHERE event_id=$1`,
+        [id],
+      );
+      if (!event) recoveryError(404, 'admin_event_not_found');
+      return {
+        protocol_version: 1,
+        server_instance_id: s.server_instance_id,
+        generation_id: s.generation_id,
+        event,
+      };
+    });
+  }
+
   execute(a: RecoveryAdminAccess, body: unknown) {
     if (!body || typeof body !== 'object' || Array.isArray(body))
       recoveryError(400, 'invalid_admin_action');

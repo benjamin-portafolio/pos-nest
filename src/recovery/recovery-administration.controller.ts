@@ -7,6 +7,8 @@ import {
   Header,
   Post,
   UseGuards,
+  Query,
+  Param,
 } from '@nestjs/common';
 import { RecoveryAdminGuard } from './recovery-admin.guard';
 import { RecoveryAdministrationService } from './recovery-administration.service';
@@ -26,6 +28,20 @@ export class RecoveryAdministrationController {
   @Header('Cache-Control', 'no-store')
   status(@Headers() h: Record<string, string>) {
     return this.admin.status(this.access(h));
+  }
+  @Get('events')
+  @Header('Cache-Control', 'no-store')
+  events(
+    @Headers() h: Record<string, string>,
+    @Query('before') before: unknown,
+  ) {
+    return this.admin.events(this.access(h), before);
+  }
+
+  @Get('events/:id')
+  @Header('Cache-Control', 'no-store')
+  event(@Headers() h: Record<string, string>, @Param('id') id: string) {
+    return this.admin.event(this.access(h), id);
   }
   @Post('actions')
   @HttpCode(200)

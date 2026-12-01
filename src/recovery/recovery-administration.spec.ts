@@ -124,6 +124,155 @@ describe('desktop recovery administration HTTP boundary', () => {
   const mutations = () =>
     query.mock.calls.filter(([sql]) => /^(UPDATE|INSERT)/.test(sql));
 
+  it('protects both history endpoints before reading any events', async () => {
+    for (const path of [
+      '/recovery-admin/events',
+      `/recovery-admin/events/${id}`,
+    ]) {
+      await request(httpServer).get(path).expect(401);
+      await request(httpServer)
+        .get(path)
+        .set({ ...headers(), Authorization: 'Bearer ' + 'b'.repeat(64) })
+        .expect(401);
+    }
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('paginates metadata only by the exact bigint server sequence', async () => {
+    const rows = Array.from({ length: 31 }, (_, index) => ({
+      event_id: id,
+      server_sequence: String(9007199254741099n - BigInt(index)),
+      sync_status: 'synced',
+    }));
+    query.mockImplementation((sql) =>
+      Promise.resolve(sql.includes('FROM events') ? rows : [{ ...state }]),
+    );
+    const response = await request(httpServer)
+      .get('/recovery-admin/events')
+      .set(headers())
+      .expect(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    const body = response.body as Record<string, unknown>;
+    expect(body.events).toEqual(rows.slice(0, 30));
+    expect(body.next_before).toBe(rows[29].server_sequence);
+    expect(body.generation_id).toBe(generation);
+    const [sql, params] = query.mock.calls.find(([sql]) =>
+      sql.includes('FROM events'),
+    )!;
+    // Qualify the input bigint: the serialized output alias is text.
+    expect(sql).toContain('ORDER BY events.server_sequence DESC LIMIT 31');
+    expect(sql).not.toContain('payload');
+    expect(params).toEqual([]);
+    expect(mutations()).toEqual([]);
+  });
+
+  it('uses an exclusive parameterized cursor and finishes an empty history', async () => {
+    const response = await request(httpServer)
+      .get('/recovery-admin/events?before=9007199254740993')
+      .set(headers())
+      .expect(200);
+    expect(response.body).toMatchObject({ events: [], next_before: null });
+    const [sql, params] = query.mock.calls.find(([sql]) =>
+      sql.includes('FROM events'),
+    )!;
+    expect(sql).toContain('WHERE server_sequence < $1::bigint');
+    expect(params).toEqual(['9007199254740993']);
+    expect(mutations()).toEqual([]);
+  });
+
+  it.each([
+    '-1',
+    '01',
+    '1.5',
+    '9223372036854775808',
+    '1 OR 1=1',
+    '',
+    '1&before=2',
+  ])(
+    'rejects invalid history cursor %s before accessing the database',
+    async (cursor) => {
+      const suffix =
+        cursor === '1&before=2' ? cursor : encodeURIComponent(cursor);
+      await request(httpServer)
+        .get('/recovery-admin/events?before=' + suffix)
+        .set(headers())
+        .expect(400);
+      expect(query).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a different destination or an in-progress recovery', async () => {
+    for (const path of [
+      '/recovery-admin/events',
+      `/recovery-admin/events/${id}`,
+    ]) {
+      await request(httpServer)
+        .get(path)
+        .set({ ...headers(), 'X-POS-Generation': id })
+        .expect(409);
+      state.mode = 'recovering';
+      await request(httpServer).get(path).set(headers()).expect(423);
+      state.mode = 'empty';
+    }
+    expect(
+      query.mock.calls.every(([sql]) =>
+        sql.startsWith('SELECT * FROM server_state'),
+      ),
+    ).toBe(true);
+  });
+
+  it('loads one bounded payload without mutating events', async () => {
+    const event = {
+      event_id: id,
+      payload: { name: 'Café' },
+      payload_omitted: false,
+    };
+    query.mockImplementation((sql) =>
+      Promise.resolve(sql.includes('FROM events') ? [event] : [{ ...state }]),
+    );
+    const response = await request(httpServer)
+      .get(`/recovery-admin/events/${id}`)
+      .set(headers())
+      .expect(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect((response.body as Record<string, unknown>).event).toEqual(event);
+    const [sql, params] = query.mock.calls.find(([sql]) =>
+      sql.includes('FROM events'),
+    )!;
+    expect(sql).toContain('octet_length(payload::text) <= 1048576');
+    expect(sql).toContain('WHERE event_id=$1');
+    expect(params).toEqual([id]);
+    expect(mutations()).toEqual([]);
+  });
+
+  it('reports a missing or invalid event and explicitly marks oversized payloads', async () => {
+    await request(httpServer)
+      .get('/recovery-admin/events/not-a-uuid')
+      .set(headers())
+      .expect(400);
+    expect(query).not.toHaveBeenCalled();
+    await request(httpServer)
+      .get(`/recovery-admin/events/${id}`)
+      .set(headers())
+      .expect(404);
+    query.mockImplementation((sql) =>
+      Promise.resolve(
+        sql.includes('FROM events')
+          ? [{ event_id: id, payload: null, payload_omitted: true }]
+          : [{ ...state }],
+      ),
+    );
+    const response = await request(httpServer)
+      .get(`/recovery-admin/events/${id}`)
+      .set(headers())
+      .expect(200);
+    expect((response.body as Record<string, unknown>).event).toEqual({
+      event_id: id,
+      payload: null,
+      payload_omitted: true,
+    });
+  });
+
   it('fails closed without administrative configuration or with wrong/missing credentials before DB access', async () => {
     await request(httpServer).get('/recovery-admin/status').expect(401);
     await request(httpServer)
