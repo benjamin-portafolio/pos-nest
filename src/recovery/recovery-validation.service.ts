@@ -430,7 +430,7 @@ export class RecoveryValidationService {
         )
         .join(' AND ');
       const [mismatch] = await m.query(
-        `SELECT s.row_key FROM recovery_rows s LEFT JOIN "${table}" r ON ${join} WHERE s.recovery_id=$1 AND s.entity=$2 AND ${projection} IS DISTINCT FROM ${table === 'events' ? "s.row_data-'updated_at_server'" : 's.row_data'} LIMIT 1`,
+        `SELECT s.row_key FROM recovery_rows s LEFT JOIN "${table}" r ON ${join} WHERE s.recovery_id=$1 AND s.entity=$2 AND ${projection} IS DISTINCT FROM ${table === 'events' ? "s.row_data-'updated_at_server'" : table === 'product_variants' ? "s.row_data || jsonb_build_object('barcode_source',coalesce(s.row_data->>'barcode_source',CASE WHEN s.row_data->>'barcode' IS NOT NULL THEN 'unknown' END))" : 's.row_data'} LIMIT 1`,
         [manifest.recovery_id, table],
       );
       if (mismatch)

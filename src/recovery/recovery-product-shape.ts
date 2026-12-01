@@ -28,6 +28,7 @@ export function assertRecoveryProductShape(
         'sku',
         'is_default',
         'barcode',
+        'barcode_source',
         'sale_price_minor',
         'offer_price_minor',
         'standard_cost_minor',

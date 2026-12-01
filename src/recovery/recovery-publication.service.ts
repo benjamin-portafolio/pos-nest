@@ -1,3 +1,4 @@
+import { BARCODE_HISTORY_CLAIMS_SQL } from '../barcodes/barcode-history-claims';
 import { CustomerCreditProjector } from '../sync/customer-credit.projector';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -61,6 +62,18 @@ export class RecoveryPublicationService {
       'cash_movements',
       'credit_allocations',
     ];
+    // Local backups cannot prove the unconsumed reservations of every tablet.
+    // Preserve existing server reservations, recover emission identities, and fail
+    // closed for new allocation until the complete global ledger is restored.
+    await m.query('UPDATE barcode_allocator SET frozen=true WHERE singleton');
+    await m.query(
+      `INSERT INTO barcode_claims(barcode,variant_id) SELECT row_data->>'barcode',(row_data->>'variant_id')::uuid FROM recovery_rows WHERE recovery_id=$1 AND entity='product_variants' AND row_data->>'barcode' IS NOT NULL ON CONFLICT DO NOTHING`,
+      [id],
+    );
+    await m.query(
+      `INSERT INTO barcode_issues(barcode,block_id,emitted,first_variant_id) SELECT row_data->>'barcode',NULL,true,(row_data->>'variant_id')::uuid FROM recovery_rows WHERE recovery_id=$1 AND entity='product_variants' AND row_data->>'barcode_source'='generated' ON CONFLICT DO NOTHING`,
+      [id],
+    );
     for (const entity of order) {
       const columns = Object.keys(RECOVERY_COLUMNS[entity]);
       const timestamps =
@@ -74,9 +87,11 @@ export class RecoveryPublicationService {
         .map((c) =>
           entity === 'product_variants' && c === 'current_supplier_id'
             ? 'NULL::uuid'
-            : entity === 'events' && c === 'updated_at_server'
-              ? `coalesce(r."${c}",$3::timestamptz)`
-              : `r."${c}"`,
+            : entity === 'product_variants' && c === 'barcode_source'
+              ? `coalesce(r.barcode_source,CASE WHEN r.barcode IS NOT NULL THEN 'unknown' END)`
+              : entity === 'events' && c === 'updated_at_server'
+                ? `coalesce(r."${c}",$3::timestamptz)`
+                : `r."${c}"`,
         )
         .concat(timestamps.map(() => '$3::timestamptz'));
       // Identifiers come solely from the reviewed closed schema above.
@@ -87,6 +102,7 @@ export class RecoveryPublicationService {
           : [id, entity],
       );
     }
+    await m.query(BARCODE_HISTORY_CLAIMS_SQL);
     await m.query(
       `UPDATE product_variants v SET current_supplier_id=(s.row_data->>'current_supplier_id')::uuid FROM recovery_rows s WHERE s.recovery_id=$1 AND s.entity='product_variants' AND v.variant_id=(s.row_data->>'variant_id')::uuid`,
       [id],

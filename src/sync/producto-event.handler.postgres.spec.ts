@@ -1,3 +1,4 @@
+import { CreateBarcodeAllocation1796083200000 } from '../migrations/1796083200000-CreateBarcodeAllocation';
 import { SupplierEntity } from '../entities/supplier.entity';
 import { VariantSupplierEntity } from '../entities/variant-supplier.entity';
 import { ClienteEntity } from '../entities/cliente.entity';
@@ -44,6 +45,7 @@ runPostgresIntegration('ProductoEventHandler con PostgreSQL real', () => {
     database = new DataSource({
       ...connection,
       schema,
+      extra: { options: `-c search_path=${schema},public` },
       entities: [
         ...[__dirname + '/../entities/*.entity.ts'],
         SupplierEntity,
@@ -70,6 +72,7 @@ runPostgresIntegration('ProductoEventHandler con PostgreSQL real', () => {
       synchronize: true,
     });
     await database.initialize();
+    await database.transaction(m=>new CreateBarcodeAllocation1796083200000().up(m.queryRunner!));
   });
 
   afterAll(async () => {
@@ -81,6 +84,8 @@ runPostgresIntegration('ProductoEventHandler con PostgreSQL real', () => {
   });
 
   beforeEach(async () => {
+    await database.query('TRUNCATE barcode_claims,barcode_issues,barcode_blocks');
+    await database.query('UPDATE barcode_allocator SET next_value=1,frozen=false');
     await database.query(`
       TRUNCATE TABLE
         "${schema}"."recipe_components",

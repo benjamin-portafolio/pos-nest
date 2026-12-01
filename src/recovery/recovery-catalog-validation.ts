@@ -430,6 +430,8 @@ export async function validateRecoveryCatalog(m: EntityManager) {
           name: value.name,
           name_key: value.nameKey,
           barcode: value.barcode,
+          barcode_source:
+            value.barcodeSource ?? (value.barcode ? 'unknown' : null),
           sale_price_minor: String(value.salePriceMinor),
           offer_price_minor:
             value.offerPriceMinor == null

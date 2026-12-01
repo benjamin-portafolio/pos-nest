@@ -90,6 +90,8 @@ export class ProductoActualizadoPayload {
         v.name === other.name &&
         v.nameKey === other.nameKey &&
         v.barcode === other.barcode &&
+        (v.barcodeSource ?? (v.barcode ? 'unknown' : null)) ===
+          (other.barcodeSource ?? (other.barcode ? 'unknown' : null)) &&
         v.salePriceMinor === other.salePriceMinor &&
         (v.offerPriceMinor ?? null) === (other.offerPriceMinor ?? null) &&
         v.standardCostMinor === other.standardCostMinor &&

@@ -1,3 +1,6 @@
+import { CreateBarcodeAllocation1796083200000 } from './migrations/1796083200000-CreateBarcodeAllocation';
+import { BarcodeController } from './barcodes/barcode.controller';
+import { BarcodeReservationService } from './barcodes/barcode-reservation.service';
 import { CashSupervisorGuard } from './sync/cash-supervisor.guard';
 import { RecoveryAdministrationController } from './recovery/recovery-administration.controller';
 import { RecoveryAdministrationService } from './recovery/recovery-administration.service';
@@ -113,6 +116,7 @@ import { FinancialReportController } from './reports/financial-report.controller
         synchronize: false,
         // Registro para ejecución explícita; nunca ejecutar migraciones al arrancar.
         migrations: [
+          CreateBarcodeAllocation1796083200000,
           AddSharedCash1795737600000,
           CreateSupplierOrders1795046400000,
           CreateRecoveryProtocol1794096000000,
@@ -171,6 +175,7 @@ import { FinancialReportController } from './reports/financial-report.controller
     }),
   ],
   controllers: [
+    BarcodeController,
     RecoveryAdministrationController,
     RecoveryController,
     ConnectionAttemptController,
@@ -181,6 +186,7 @@ import { FinancialReportController } from './reports/financial-report.controller
     FinancialReportController,
   ],
   providers: [
+    BarcodeReservationService,
     RecoveryAdministrationService,
     RecoveryAdminGuard,
     CashSupervisorGuard,

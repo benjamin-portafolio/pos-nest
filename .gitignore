@@ -58,3 +58,6 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 # Private temporary files/locks of the administrative password assistant
 *.recovery-admin.tmp
 *.recovery-admin.lock
+
+# Monotonic reservation ledger lives outside PostgreSQL backups; never commit.
+runtime/barcode-allocation-fence.json*

@@ -51,7 +51,7 @@ function hasProductContractFields(payload: Record<string, unknown>): boolean {
       (v) =>
         v &&
         typeof v === 'object' &&
-        ('suppliers' in v || 'minimum_stock_atomic' in v),
+        ('suppliers' in v || 'minimum_stock_atomic' in v || 'barcode_source' in v),
     )
   )
     return true;

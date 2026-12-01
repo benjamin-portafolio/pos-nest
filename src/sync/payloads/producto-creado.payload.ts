@@ -1,3 +1,4 @@
+import { barcodeSource, BarcodeSource } from '../../barcodes/barcode-format';
 import { SupplierReplenishmentPatch } from './supplier-replenishment-patch';
 import { ProductoProveedorPrecio } from './producto-proveedor-precio';
 import { ProductoProveedorDependencia } from './producto-proveedor-dependencia';
@@ -20,6 +21,7 @@ export interface ProductoCreadoVariantValue {
   name: string | null;
   nameKey: string | null;
   barcode: string | null;
+  barcodeSource?: BarcodeSource | null;
   salePriceMinor: number;
   /** undefined conserva ausencia histórica; null acredita oferta retirada. */
   offerPriceMinor?: number | null;
@@ -84,6 +86,7 @@ export class ProductoCreadoPayload {
         });
         return Object.freeze({
           ...v,
+          barcodeSource: barcodeSource(v.barcode, v.barcodeSource),
           suppliers,
           currentSupplierId: patch.hasSupplier ? patch.supplierId : undefined,
           targetStockAtomic: patch.hasTarget ? patch.targetAtomic : undefined,
@@ -332,6 +335,14 @@ export class ProductoCreadoPayload {
         name: variant.name,
         sku: null,
         barcode: variant.barcode,
+        ...(variant.barcode
+          ? {
+              barcode_source: barcodeSource(
+                variant.barcode,
+                variant.barcodeSource,
+              ),
+            }
+          : {}),
         sale_price_minor: variant.salePriceMinor,
         ...(variant.offerPriceMinor === undefined
           ? {}
@@ -431,6 +442,10 @@ function parseVariant(
     barcode: Object.prototype.hasOwnProperty.call(variant, 'barcode')
       ? optionalDigits(variant.barcode, `${fieldName}.barcode`)
       : null,
+    barcodeSource: barcodeSource(
+      optionalDigits(variant.barcode, `${fieldName}.barcode`),
+      variant.barcode_source,
+    ),
     salePriceMinor: positiveSafeInteger(
       variant.sale_price_minor,
       `${fieldName}.sale_price_minor`,

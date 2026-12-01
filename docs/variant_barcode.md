@@ -1,5 +1,9 @@
 # Código de barras en variantes
 
+Documento histórico de la entrega inicial de septiembre de 2026. Las limitaciones
+sobre captura, unicidad y recreación de SQLite descritas aquí fueron reemplazadas.
+Estado actual: [generación y procedencia](barcode_generation.md).
+
 Implementado el 2026-09-29 en NestJS y Flutter. Alcance: código de barras
 opcional por variante de producto, como texto de hasta 32 dígitos. No se agrega
 captura en pantalla, lector de cámara, unicidad ni búsqueda por código.

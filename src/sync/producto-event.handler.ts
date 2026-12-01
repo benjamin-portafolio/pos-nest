@@ -1,3 +1,4 @@
+import { validateBarcodeAssignments } from '../barcodes/validate-barcode-assignments';
 import { ProductoProveedorDependencia } from './payloads/producto-proveedor-dependencia';
 import { SupplierEntity } from '../entities/supplier.entity';
 import { VariantSupplierEntity } from '../entities/variant-supplier.entity';
@@ -213,6 +214,8 @@ export class ProductoEventHandler {
           name: variant.name,
           nameKey: variant.nameKey,
           barcode: variant.barcode,
+          barcodeSource:
+            variant.barcodeSource ?? (variant.barcode ? 'unknown' : null),
           salePriceMinor: Number(variant.salePriceMinor),
           offerPriceMinor: knowsOfferPrice
             ? variant.offerPriceMinor == null
@@ -626,6 +629,14 @@ export class ProductoEventHandler {
       }
     }
 
+    const barcodeError = await validateBarcodeAssignments(
+      manager,
+      payload,
+      event.device_id,
+    );
+    if (barcodeError)
+      return this.saveRejectedEvent(manager, event, barcodeError);
+
     const canonicalEvent: PushEventDto = {
       ...event,
       payload: update
@@ -730,6 +741,8 @@ export class ProductoEventHandler {
             name: variant.name,
             nameKey: variant.nameKey,
             barcode: variant.barcode,
+            barcodeSource:
+              variant.barcodeSource ?? (variant.barcode ? 'unknown' : null),
             salePriceMinor: String(variant.salePriceMinor),
             offerPriceMinor:
               variant.offerPriceMinor == null
@@ -792,6 +805,8 @@ export class ProductoEventHandler {
             name: variant.name,
             nameKey: variant.nameKey,
             barcode: variant.barcode,
+            barcodeSource:
+              variant.barcodeSource ?? (variant.barcode ? 'unknown' : null),
             salePriceMinor: String(variant.salePriceMinor),
             offerPriceMinor:
               variant.offerPriceMinor == null
@@ -1325,6 +1340,14 @@ export class ProductoEventHandler {
     refId: string,
     defaultWinnerEventId: string | null,
   ): Promise<PushEventResultDto> {
+    const barcodeError = await validateBarcodeAssignments(
+      manager,
+      payload,
+      event.device_id,
+    );
+    if (barcodeError)
+      return this.saveRejectedEvent(manager, event, barcodeError);
+
     const canonicalEvent: PushEventDto = {
       ...event,
       payload:

@@ -108,6 +108,9 @@ export class ProductVariantEntity extends SyncProjectionEntity {
   })
   barcode: string | null;
 
+  @Column({ name: 'barcode_source', type: 'text', nullable: true })
+  barcodeSource: 'generated' | 'scanned' | 'manual' | 'unknown' | null;
+
   @Column({
     name: 'sale_price_minor',
     type: 'bigint',

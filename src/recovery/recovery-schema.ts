@@ -39,6 +39,7 @@ export const BUSINESS_TABLES = [
   'variant_suppliers',
 ] as const;
 export const TECHNICAL_TABLES = [
+  'barcode_allocator', 'barcode_blocks', 'barcode_issues', 'barcode_claims',
   'recovery_rows',
   'recovery_datasets',
   'recovery_dataset_chunks',
@@ -67,6 +68,7 @@ export const SCHEMA_FINGERPRINT_SQL = `SELECT encode(sha256(convert_to(string_ag
 ) s`;
 
 export const ADMITTED_MIGRATIONS = [
+  'CreateBarcodeAllocation1796083200000',
   'AddSharedCash1795737600000',
   'CreateSyncConflicts1783382400000',
   'CreateInventoryResources1787140800000',

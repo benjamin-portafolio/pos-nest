@@ -155,6 +155,8 @@ export class RecoveryStagingService {
       entity === 'product_variants' &&
       !Object.hasOwn(row, 'current_supplier_id') &&
       !Object.hasOwn(row, 'target_stock_atomic');
+    const legacyBarcode =
+      entity === 'product_variants' && !Object.hasOwn(row, 'barcode_source');
     const legacyCash =
       entity === 'cash_sessions' && !Object.hasOwn(row, 'shared_state');
     this.fields(
@@ -162,6 +164,7 @@ export class RecoveryStagingService {
       row,
       Object.keys(columns).filter(
         (k) =>
+          !(legacyBarcode && k === 'barcode_source') &&
           !(legacyCash && k === 'shared_state') &&
           (!legacyReplenishment ||
             !['current_supplier_id', 'target_stock_atomic'].includes(k)),
@@ -171,6 +174,7 @@ export class RecoveryStagingService {
       const v = row[key];
       if (
         v === null ||
+        (legacyBarcode && key === 'barcode_source' && v === undefined) ||
         (legacyCash && key === 'shared_state' && v === undefined) ||
         (legacyReplenishment &&
           v === undefined &&
