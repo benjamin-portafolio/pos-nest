@@ -1,8 +1,10 @@
+import { reservedBarcode, serverBarcodeIdentity } from './barcode-format';
 interface BarcodeIssueRow {
   barcode: string;
   block_id: string | null;
   emitted: boolean;
   first_variant_id: string | null;
+  generated_at_ms: string | null;
 }
 import { EntityManager } from 'typeorm';
 import { ProductoCreadoPayload } from '../sync/payloads/producto-creado.payload';
@@ -38,16 +40,17 @@ export async function validateBarcodeAssignments(
         'SELECT * FROM barcode_issues WHERE barcode=$1',
         [v.barcode],
       );
-      if (!issue && /^2900000000000000[0-9]{16}$/.test(v.barcode)) {
-        const value = BigInt(v.barcode.slice(16)).toString();
+      const identity = serverBarcodeIdentity(v.barcode);
+      if (!issue && identity) {
+        const value = identity.value.toString();
         const [block] = await m.query<{ block_id: string }[]>(
-          "SELECT * FROM barcode_blocks WHERE installation_id=$1 AND kind='block' AND $2::bigint BETWEEN range_start AND range_end",
-          [installationId, value],
+          "SELECT * FROM barcode_blocks WHERE installation_id=$1 AND kind='block' AND format_version=$3 AND $2::bigint BETWEEN range_start AND range_end",
+          [installationId, value, identity.version],
         );
         if (block) {
           [issue] = await m.query<BarcodeIssueRow[]>(
-            'INSERT INTO barcode_issues(barcode,block_id,emitted) VALUES($1,$2,true) RETURNING *',
-            [v.barcode, block.block_id],
+            'INSERT INTO barcode_issues(barcode,block_id,emitted,generated_at_ms) VALUES($1,$2,true,$3) RETURNING *',
+            [v.barcode, block.block_id, v.barcodeGeneratedAtMs ?? null],
           );
         }
       }
@@ -57,6 +60,13 @@ export async function validateBarcodeAssignments(
         (issue.first_variant_id && issue.first_variant_id !== v.id)
       )
         return 'Emisión de código no acreditada para esta variante.';
+      if (
+        (issue.generated_at_ms == null
+          ? null
+          : Number(issue.generated_at_ms)) !== (v.barcodeGeneratedAtMs ?? null)
+      ) {
+        return 'Conserve la fecha original de emisión del código.';
+      }
       if (!issue.first_variant_id) {
         const [owner] = await m.query<{ installation_id: string }[]>(
           'SELECT installation_id FROM barcode_blocks WHERE block_id=$1',
@@ -75,7 +85,7 @@ export async function validateBarcodeAssignments(
     )
       return 'Conserve origen generado para un código emitido.';
     else if (
-      /^290[01][0-9]{28}$/.test(v.barcode) &&
+      reservedBarcode(v.barcode) &&
       !claims.some((c) => c.variant_id === v.id)
     )
       return 'Espacio interno reservado: use un código emitido por el POS.';

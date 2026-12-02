@@ -6,4 +6,6 @@ export interface BarcodeReservation {
   kind: 'single' | 'block';
   range_start: string;
   range_end: string;
+  format_version?: 1 | 2;
+  generated_at_ms?: string | number | null;
 }

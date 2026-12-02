@@ -1,3 +1,5 @@
+import { AddCompactBarcodes1796256000000 } from '../migrations/1796256000000-AddCompactBarcodes';
+import { AddBarcodeGenerationDate1796169600000 } from '../migrations/1796169600000-AddBarcodeGenerationDate';
 import { CreateBarcodeAllocation1796083200000 } from '../migrations/1796083200000-CreateBarcodeAllocation';
 import { SupplierEntity } from '../entities/supplier.entity';
 import { VariantSupplierEntity } from '../entities/variant-supplier.entity';
@@ -72,7 +74,14 @@ runPostgresIntegration('ProductoEventHandler con PostgreSQL real', () => {
       synchronize: true,
     });
     await database.initialize();
-    await database.transaction(m=>new CreateBarcodeAllocation1796083200000().up(m.queryRunner!));
+    // synchronize creates the current entity column; restore the empty fixture's
+    // pre-migration shape before exercising the real migration chain.
+    await database.query('ALTER TABLE product_variants DROP COLUMN barcode_generated_at_ms');
+    await database.transaction(async (m) => {
+      await new CreateBarcodeAllocation1796083200000().up(m.queryRunner!);
+      await new AddBarcodeGenerationDate1796169600000().up(m.queryRunner!);
+      await new AddCompactBarcodes1796256000000().up(m.queryRunner!);
+    });
   });
 
   afterAll(async () => {

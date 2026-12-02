@@ -1,3 +1,4 @@
+import { barcodeFormatVersion } from './barcode-format';
 import {
   Body,
   Controller,
@@ -21,6 +22,7 @@ export class BarcodeController {
       installation_id: string;
       request_id: string;
       kind: 'single' | 'block';
+      format_version?: 1 | 2;
     },
     @Headers() h: Record<string, string>,
   ) {
@@ -30,6 +32,12 @@ export class BarcodeController {
       typeof body.request_id !== 'string'
     )
       throw new BadRequestException('Reserva inválida.');
+    let version: 1 | 2;
+    try {
+      version = barcodeFormatVersion(body.format_version);
+    } catch {
+      throw new BadRequestException('Formato de código incompatible.');
+    }
     return this.state.business(
       {
         protocol: h['x-pos-protocol'],
@@ -46,6 +54,7 @@ export class BarcodeController {
           body.installation_id,
           body.request_id,
           body.kind,
+          version,
         );
       },
     );

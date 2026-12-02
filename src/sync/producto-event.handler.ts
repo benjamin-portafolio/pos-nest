@@ -214,6 +214,10 @@ export class ProductoEventHandler {
           name: variant.name,
           nameKey: variant.nameKey,
           barcode: variant.barcode,
+          barcodeGeneratedAtMs:
+            variant.barcodeGeneratedAtMs == null
+              ? null
+              : Number(variant.barcodeGeneratedAtMs),
           barcodeSource:
             variant.barcodeSource ?? (variant.barcode ? 'unknown' : null),
           salePriceMinor: Number(variant.salePriceMinor),
@@ -741,6 +745,10 @@ export class ProductoEventHandler {
             name: variant.name,
             nameKey: variant.nameKey,
             barcode: variant.barcode,
+            barcodeGeneratedAtMs:
+              variant.barcodeGeneratedAtMs == null
+                ? null
+                : String(variant.barcodeGeneratedAtMs),
             barcodeSource:
               variant.barcodeSource ?? (variant.barcode ? 'unknown' : null),
             salePriceMinor: String(variant.salePriceMinor),
@@ -805,6 +813,10 @@ export class ProductoEventHandler {
             name: variant.name,
             nameKey: variant.nameKey,
             barcode: variant.barcode,
+            barcodeGeneratedAtMs:
+              variant.barcodeGeneratedAtMs == null
+                ? null
+                : String(variant.barcodeGeneratedAtMs),
             barcodeSource:
               variant.barcodeSource ?? (variant.barcode ? 'unknown' : null),
             salePriceMinor: String(variant.salePriceMinor),

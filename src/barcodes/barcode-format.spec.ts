@@ -111,3 +111,36 @@ describe('barcode event retry identity', () => {
     expect(supplierDuplicateMatches(changed, prior)).toBe(false);
   });
 });
+
+describe('effective issuance date contract', () => {
+  const wire = (date: unknown) => ({
+    product: { name: 'Dated' },
+    variants: [
+      {
+        variant_id: '00000000-0000-4000-8000-000000000001',
+        name: null,
+        barcode: '00123',
+        barcode_source: 'generated',
+        barcode_generated_at_ms: date,
+        sale_price_minor: 100,
+        sort_order: 0,
+      },
+    ],
+    dependencies: [],
+  });
+  it('retains known UTC ms and preserves legacy unknown without arrival-time defaults', () => {
+    const dated = ProductoCreadoPayload.fromJson(wire(1796000000123));
+    expect(dated.variants[0].barcodeGeneratedAtMs).toBe(1796000000123);
+    expect((dated.toJson().variants as any[])[0].barcode_generated_at_ms).toBe(
+      1796000000123,
+    );
+    expect(
+      ProductoCreadoPayload.fromJson(wire(null)).variants[0]
+        .barcodeGeneratedAtMs,
+    ).toBeNull();
+    expect(() =>
+      ProductoCreadoPayload.fromJson(wire('1796000000123')),
+    ).toThrow();
+    expect(() => ProductoCreadoPayload.fromJson(wire(-1))).toThrow();
+  });
+});

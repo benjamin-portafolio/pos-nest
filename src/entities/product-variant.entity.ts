@@ -108,6 +108,14 @@ export class ProductVariantEntity extends SyncProjectionEntity {
   })
   barcode: string | null;
 
+  @Column({
+    name: 'barcode_generated_at_ms',
+    type: 'bigint',
+    nullable: true,
+    comment: 'Effective issuance UTC ms; null means unknown historical date.',
+  })
+  barcodeGeneratedAtMs: string | null;
+
   @Column({ name: 'barcode_source', type: 'text', nullable: true })
   barcodeSource: 'generated' | 'scanned' | 'manual' | 'unknown' | null;
 

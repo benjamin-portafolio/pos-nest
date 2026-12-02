@@ -1,3 +1,5 @@
+import { AddCompactBarcodes1796256000000 } from '../migrations/1796256000000-AddCompactBarcodes';
+import { AddBarcodeGenerationDate1796169600000 } from '../migrations/1796169600000-AddBarcodeGenerationDate';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import type { Server } from 'node:http';
@@ -41,7 +43,15 @@ integration(
         "INSERT INTO server_state(singleton,mode,recovery_enabled) VALUES(true,'active',false)",
       );
       await db.transaction((m) =>
-        new CreateBarcodeAllocation1796083200000().up(m.queryRunner!),
+        new CreateBarcodeAllocation1796083200000()
+          .up(m.queryRunner!)
+          .then(() =>
+            new AddBarcodeGenerationDate1796169600000()
+              .up(m.queryRunner!)
+              .then(() =>
+                new AddCompactBarcodes1796256000000().up(m.queryRunner!),
+              ),
+          ),
       );
       const module = await Test.createTestingModule({
         controllers: [BarcodeController],
@@ -140,6 +150,38 @@ integration(
       expect(
         await db.query<unknown[]>('SELECT * FROM barcode_allocator'),
       ).toEqual(before);
+    });
+    it('negotiates compact format without changing legacy HTTP clients', async () => {
+      await db.query("UPDATE server_state SET mode='active'");
+      const body = {
+        installation_id: 'compact_http',
+        request_id: randomUUID(),
+        kind: 'block',
+        format_version: 2,
+      };
+      const block = await request(app.getHttpServer() as Server)
+        .post('/sync/barcodes/reserve')
+        .send(body)
+        .expect(201);
+      expect(block.body.format_version).toBe(2);
+      expect(
+        BigInt(block.body.range_end) - BigInt(block.body.range_start),
+      ).toBe(99n);
+      const single = { ...body, request_id: randomUUID(), kind: 'single' };
+      const first = await request(app.getHttpServer() as Server)
+        .post('/sync/barcodes/reserve')
+        .send(single)
+        .expect(201);
+      expect(first.body.barcode).toMatch(/^2900[0-9]{8}$/);
+      const retry = await request(app.getHttpServer() as Server)
+        .post('/sync/barcodes/reserve')
+        .send(single)
+        .expect(201);
+      expect(retry.body).toEqual(first.body);
+      await request(app.getHttpServer() as Server)
+        .post('/sync/barcodes/reserve')
+        .send({ ...single, format_version: 3 })
+        .expect(400);
     });
   },
 );

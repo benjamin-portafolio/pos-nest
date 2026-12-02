@@ -22,6 +22,7 @@ export interface ProductoCreadoVariantValue {
   nameKey: string | null;
   barcode: string | null;
   barcodeSource?: BarcodeSource | null;
+  barcodeGeneratedAtMs?: number | null;
   salePriceMinor: number;
   /** undefined conserva ausencia histórica; null acredita oferta retirada. */
   offerPriceMinor?: number | null;
@@ -76,6 +77,15 @@ export class ProductoCreadoPayload {
             : ProductoProveedorPrecio.parseVariant({
                 suppliers: v.suppliers.map((s) => s.toJson()),
               });
+        if (
+          v.barcodeGeneratedAtMs != null &&
+          (!Number.isSafeInteger(v.barcodeGeneratedAtMs) ||
+            v.barcodeGeneratedAtMs < 1 ||
+            !v.barcode ||
+            v.barcodeSource !== 'generated')
+        ) {
+          throw new Error('Fecha de emisión incompatible.');
+        }
         const patch = SupplierReplenishmentPatch.fromJson({
           ...(v.currentSupplierId === undefined
             ? {}
@@ -343,6 +353,9 @@ export class ProductoCreadoPayload {
               ),
             }
           : {}),
+        ...(variant.barcodeGeneratedAtMs == null
+          ? {}
+          : { barcode_generated_at_ms: variant.barcodeGeneratedAtMs }),
         sale_price_minor: variant.salePriceMinor,
         ...(variant.offerPriceMinor === undefined
           ? {}
@@ -442,6 +455,13 @@ function parseVariant(
     barcode: Object.prototype.hasOwnProperty.call(variant, 'barcode')
       ? optionalDigits(variant.barcode, `${fieldName}.barcode`)
       : null,
+    barcodeGeneratedAtMs:
+      variant.barcode_generated_at_ms == null
+        ? null
+        : positiveSafeInteger(
+            variant.barcode_generated_at_ms,
+            `${fieldName}.barcode_generated_at_ms`,
+          ),
     barcodeSource: barcodeSource(
       optionalDigits(variant.barcode, `${fieldName}.barcode`),
       variant.barcode_source,

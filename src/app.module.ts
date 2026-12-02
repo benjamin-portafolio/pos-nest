@@ -1,3 +1,5 @@
+import { AddCompactBarcodes1796256000000 } from './migrations/1796256000000-AddCompactBarcodes';
+import { AddBarcodeGenerationDate1796169600000 } from './migrations/1796169600000-AddBarcodeGenerationDate';
 import { CreateBarcodeAllocation1796083200000 } from './migrations/1796083200000-CreateBarcodeAllocation';
 import { BarcodeController } from './barcodes/barcode.controller';
 import { BarcodeReservationService } from './barcodes/barcode-reservation.service';
@@ -116,6 +118,8 @@ import { FinancialReportController } from './reports/financial-report.controller
         synchronize: false,
         // Registro para ejecución explícita; nunca ejecutar migraciones al arrancar.
         migrations: [
+          AddCompactBarcodes1796256000000,
+          AddBarcodeGenerationDate1796169600000,
           CreateBarcodeAllocation1796083200000,
           AddSharedCash1795737600000,
           CreateSupplierOrders1795046400000,

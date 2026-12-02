@@ -337,6 +337,7 @@ export const RECOVERY_COLUMNS: Record<string, Record<string, string>> = {
     name_key: 'varchar',
     barcode: 'varchar',
     barcode_source: 'text',
+    barcode_generated_at_ms: 'bigint',
     sale_price_minor: 'bigint',
     offer_price_minor: 'bigint',
     standard_cost_minor: 'bigint',

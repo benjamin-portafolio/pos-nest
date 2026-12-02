@@ -1,3 +1,5 @@
+import { AddCompactBarcodes1796256000000 } from '../migrations/1796256000000-AddCompactBarcodes';
+import { AddBarcodeGenerationDate1796169600000 } from '../migrations/1796169600000-AddBarcodeGenerationDate';
 import { BARCODE_HISTORY_CLAIMS_SQL } from './barcode-history-claims';
 import { BarcodeAllocationFence } from './barcode-allocation-fence';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -73,7 +75,15 @@ integration('barcode allocation on isolated PostgreSQL', () => {
       `GRANT SELECT,INSERT,UPDATE ON product_variants TO ${runtimeRole}`,
     );
     await db.transaction(async (m) =>
-      new CreateBarcodeAllocation1796083200000().up(m.queryRunner!),
+      new CreateBarcodeAllocation1796083200000()
+        .up(m.queryRunner!)
+        .then(() =>
+          new AddBarcodeGenerationDate1796169600000()
+            .up(m.queryRunner!)
+            .then(() =>
+              new AddCompactBarcodes1796256000000().up(m.queryRunner!),
+            ),
+        ),
     );
     ledgerDirectory = await mkdtemp(join(tmpdir(), 'pos-barcode-fence-'));
     service = new BarcodeReservationService(
@@ -146,6 +156,13 @@ integration('barcode allocation on isolated PostgreSQL', () => {
       ),
     );
     expect(new Set(replies.map((r) => r.barcode)).size).toBe(1);
+    expect(new Set(replies.map((r) => r.generated_at_ms)).size).toBe(1);
+    expect(replies[0].generated_at_ms).toBeGreaterThan(0);
+    const [datedIssue] = await db.query(
+      'SELECT generated_at_ms FROM barcode_issues WHERE barcode=$1',
+      [replies[0].barcode],
+    );
+    expect(Number(datedIssue.generated_at_ms)).toBe(replies[0].generated_at_ms);
     expect(
       (
         await db.query<unknown[]>(
@@ -192,6 +209,7 @@ integration('barcode allocation on isolated PostgreSQL', () => {
           name: null,
           barcode: code,
           barcode_source: 'generated',
+          barcode_generated_at_ms: 1796000000123,
           sale_price_minor: 100,
           sort_order: 0,
         },
@@ -208,6 +226,23 @@ integration('barcode allocation on isolated PostgreSQL', () => {
         validateBarcodeAssignments(m, payload, 'offline_owner'),
       ),
     ).toBeNull();
+    const [issue] = await db.query(
+      'SELECT generated_at_ms FROM barcode_issues WHERE barcode=$1',
+      [code],
+    );
+    expect(issue.generated_at_ms).toBe('1796000000123');
+    const changed = ProductoCreadoPayload.fromJson({
+      ...payload.toJson(),
+      variants: (payload.toJson().variants as any[]).map((v) => ({
+        ...v,
+        barcode_generated_at_ms: 1796000000124,
+      })),
+    });
+    expect(
+      await db.transaction((m) =>
+        validateBarcodeAssignments(m, changed, 'offline_owner'),
+      ),
+    ).toContain('fecha original');
     await db.query("INSERT INTO product_variants VALUES($1,$2,'generated')", [
       variant,
       code,
@@ -334,6 +369,176 @@ integration('barcode allocation on isolated PostgreSQL', () => {
         code,
       ]),
     ).rejects.toMatchObject({ code: '23505' });
+  });
+  it('versions short reservations and keeps retries and legacy identities unchanged', async () => {
+    const request = randomUUID();
+    const short = await service.reserve('compact', request, 'single', 2);
+    expect(short.barcode).toMatch(/^2900[0-9]{8}$/);
+    expect(short.format_version).toBe(2);
+    expect(await service.reserve('compact', request, 'single', 2)).toEqual(
+      short,
+    );
+    expect(await service.reserve('compact', request, 'single', 1)).toEqual(
+      short,
+    );
+    const oldRequest = randomUUID();
+    const old = await service.reserve(
+      'legacy_after_compact',
+      oldRequest,
+      'single',
+    );
+    expect(
+      await service.reserve('legacy_after_compact', oldRequest, 'single', 2),
+    ).toEqual(old);
+    expect(old.barcode).toHaveLength(32);
+    expect(old.format_version).toBe(1);
+    const [counter] = await db.query<{ next_value: string }[]>(
+      'SELECT next_value::text FROM barcode_allocator',
+    );
+    const occupied = internalBarcode(BigInt(counter.next_value) + 7n, 2);
+    await db.query('INSERT INTO barcode_claims VALUES($1,$2)', [
+      occupied,
+      randomUUID(),
+    ]);
+    const block = await service.reserve(
+      'compact_skip',
+      randomUUID(),
+      'block',
+      2,
+    );
+    expect(BigInt(block.range_end) - BigInt(block.range_start)).toBe(99n);
+    expect(BigInt(block.range_start)).toBeGreaterThan(
+      BigInt(counter.next_value) + 7n,
+    );
+  });
+  it('credits offline compact consumption by version and never the short alias of a legacy block', async () => {
+    const block = await service.reserve(
+      'compact_offline',
+      randomUUID(),
+      'block',
+      2,
+    );
+    const code = internalBarcode(BigInt(block.range_start), 2);
+    const variant = randomUUID();
+    const wire = {
+      product: { name: 'Compact' },
+      variants: [
+        {
+          variant_id: variant,
+          name: null,
+          barcode: code,
+          barcode_source: 'generated',
+          barcode_generated_at_ms: 1796000000123,
+          sale_price_minor: 100,
+          sort_order: 0,
+        },
+      ],
+      dependencies: [],
+    };
+    const payload = ProductoCreadoPayload.fromJson(wire);
+    expect(
+      await db.transaction((m) =>
+        validateBarcodeAssignments(m, payload, 'foreign'),
+      ),
+    ).toContain('no acreditada');
+    expect(
+      await db.transaction((m) =>
+        validateBarcodeAssignments(m, payload, 'compact_offline'),
+      ),
+    ).toBeNull();
+    await db.query(
+      "INSERT INTO product_variants(variant_id,barcode,barcode_source,barcode_generated_at_ms) VALUES($1,$2,'generated',$3)",
+      [variant, code, 1796000000123],
+    );
+    expect(
+      (
+        await db.query<{ generated_at_ms: string }[]>(
+          'SELECT generated_at_ms FROM barcode_issues WHERE barcode=$1',
+          [code],
+        )
+      )[0].generated_at_ms,
+    ).toBe('1796000000123');
+    const old = await service.reserve(
+      'old_block_owner',
+      randomUUID(),
+      'block',
+      1,
+    );
+    const forged = ProductoCreadoPayload.fromJson({
+      ...wire,
+      variants: [
+        {
+          ...wire.variants[0],
+          variant_id: randomUUID(),
+          barcode: internalBarcode(BigInt(old.range_start), 2),
+        },
+      ],
+    });
+    expect(
+      await db.transaction((m) =>
+        validateBarcodeAssignments(m, forged, 'old_block_owner'),
+      ),
+    ).toContain('no acreditada');
+    const unissued = internalBarcode(BigInt(block.range_start) + 1n, 2);
+    const manual = ProductoCreadoPayload.fromJson({
+      ...wire,
+      variants: [
+        {
+          ...wire.variants[0],
+          variant_id: randomUUID(),
+          barcode: unissued,
+          barcode_source: 'manual',
+          barcode_generated_at_ms: null,
+        },
+      ],
+    });
+    expect(
+      await db.transaction((m) =>
+        validateBarcodeAssignments(m, manual, 'compact_offline'),
+      ),
+    ).toContain('reservado');
+    await expect(
+      db.query(
+        "INSERT INTO product_variants(variant_id,barcode,barcode_source) VALUES($1,$2,'manual')",
+        [randomUUID(), unissued],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+  it('shares the allocator between competing legacy and compact clients', async () => {
+    const replies = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        service.reserve('mixed_' + i, randomUUID(), 'single', i % 2 ? 1 : 2),
+      ),
+    );
+    const values = replies.map((r) => BigInt(r.range_start));
+    expect(new Set(values.map(String)).size).toBe(12);
+    expect(
+      replies.every(
+        (r) => r.barcode!.length === (r.format_version === 2 ? 12 : 32),
+      ),
+    ).toBe(true);
+  });
+  it('reports compact exhaustion without wrapping or consuming another range', async () => {
+    const [prior] = await db.query<{ next_value: string }[]>(
+      'SELECT next_value::text FROM barcode_allocator',
+    );
+    await db.query('UPDATE barcode_allocator SET next_value=99999950');
+    try {
+      await expect(
+        service.reserve('compact_exhausted', randomUUID(), 'block', 2),
+      ).rejects.toThrow('agotado');
+      expect(
+        (
+          await db.query<{ next_value: string }[]>(
+            'SELECT next_value::text FROM barcode_allocator',
+          )
+        )[0].next_value,
+      ).toBe('99999950');
+    } finally {
+      await db.query('UPDATE barcode_allocator SET next_value=$1', [
+        prior.next_value,
+      ]);
+    }
   });
   it('rolls back assignments/claims atomically and reports exhaustion', async () => {
     const code = (await service.reserve('rollback', randomUUID(), 'single'))

@@ -164,6 +164,11 @@ export class RecoveryStagingService {
       row,
       Object.keys(columns).filter(
         (k) =>
+          !(
+            entity === 'product_variants' &&
+            k === 'barcode_generated_at_ms' &&
+            !Object.hasOwn(row, k)
+          ) &&
           !(legacyBarcode && k === 'barcode_source') &&
           !(legacyCash && k === 'shared_state') &&
           (!legacyReplenishment ||
@@ -174,6 +179,9 @@ export class RecoveryStagingService {
       const v = row[key];
       if (
         v === null ||
+        (entity === 'product_variants' &&
+          key === 'barcode_generated_at_ms' &&
+          v === undefined) ||
         (legacyBarcode && key === 'barcode_source' && v === undefined) ||
         (legacyCash && key === 'shared_state' && v === undefined) ||
         (legacyReplenishment &&

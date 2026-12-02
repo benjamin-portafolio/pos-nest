@@ -71,7 +71,7 @@ export class RecoveryPublicationService {
       [id],
     );
     await m.query(
-      `INSERT INTO barcode_issues(barcode,block_id,emitted,first_variant_id) SELECT row_data->>'barcode',NULL,true,(row_data->>'variant_id')::uuid FROM recovery_rows WHERE recovery_id=$1 AND entity='product_variants' AND row_data->>'barcode_source'='generated' ON CONFLICT DO NOTHING`,
+      `INSERT INTO barcode_issues(barcode,block_id,emitted,first_variant_id,generated_at_ms) SELECT row_data->>'barcode',NULL,true,(row_data->>'variant_id')::uuid,(row_data->>'barcode_generated_at_ms')::bigint FROM recovery_rows WHERE recovery_id=$1 AND entity='product_variants' AND row_data->>'barcode_source'='generated' ON CONFLICT DO NOTHING`,
       [id],
     );
     for (const entity of order) {
