@@ -44,8 +44,14 @@ el build compilado y funciona también con dependencias de producción (`ts-node
 no es necesario). No abre HTTP, conecta a PostgreSQL ni ejecuta migraciones.
 
 Después de guardar, **reinicia NestJS** e ingresa la contraseña original en
-**Administración del servidor → Contraseña administrativa** de Flutter. La app
-solo la conserva mientras está abierta esa pantalla. La contraseña **no tiene
+**Administración del servidor → Contraseña administrativa** de Flutter y pulsa
+**Acceder**. El panel valida el acceso antes de mostrar las herramientas. La app
+conserva el acceso solo en memoria durante la visita al panel: Alta de dispositivos,
+Últimos cambios y Recuperación comparten la misma contraseña y el mismo destino,
+sin pedirlos otra vez. Cada herramienta consulta su estado al abrirse.
+**Cerrar sesión**, salir del panel o cerrar la app descarta el acceso; para cambiar
+de servidor hay que cerrar sesión y acceder al nuevo destino. No se persiste la
+contraseña ni se modifica la configuración de sincronización. La contraseña **no tiene
 caducidad automática**; vuelve a ejecutar el mismo asistente para reemplazarla.
 Si el servicio gestiona variables de entorno fuera del archivo, instala allí el
 valor generado o ajusta su archivo configurado: las variables del proceso tienen
@@ -83,7 +89,8 @@ ni elimina datos existentes. No requiere cambios de esquema.
 ## Recorrido
 
 1. En computadora abrir el menú lateral → Administración del servidor.
-2. Introducir la URL del destino y su contraseña administrativa; **Consultar estado**.
+2. Introducir la URL del destino y su contraseña administrativa; **Acceder**.
+   Elegir la herramienta; su estado se consulta automáticamente al abrirla.
    La URL se inicializa desde la configuración de sync, pero editarla aquí no cambia
    el endpoint operativo de la app. Consultar no activa recuperación.
 3. Comprobar identidad, generación y elegibilidad. **Habilitar recuperación** solo
