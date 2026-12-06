@@ -1,5 +1,20 @@
 /** Closed wire v1 columns, paired with Flutter recovery_columns.dart (S3). */
 export const RECOVERY_COLUMNS: Record<string, Record<string, string>> = {
+  supplier_order_layouts: {
+    active: 'boolean',
+    version: 'integer',
+    created_event_id: 'uuid',
+    last_event_id: 'uuid',
+    last_server_sequence: 'bigint',
+    id: 'uuid',
+    supplier_id: 'uuid',
+  },
+  supplier_order_layout_items: {
+    layout_id: 'uuid',
+    variant_id: 'uuid',
+    position: 'bigint',
+  },
+
   supplier_receipts: {
     active: 'boolean',
     version: 'integer',
@@ -459,6 +474,8 @@ export const RECOVERY_KEYS: Record<string, string[]> = {
   sale_payments: ['payment_id'],
   sale_reconciliation_effects: ['effect_id'],
   sales: ['sale_id'],
+  supplier_order_layouts: ['id'],
+  supplier_order_layout_items: ['layout_id', 'variant_id'],
   supplier_orders: ['id'],
   supplier_receipts: ['id'],
   supplier_receipt_items: ['id'],

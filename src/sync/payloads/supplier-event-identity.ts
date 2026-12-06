@@ -1,3 +1,4 @@
+import { SupplierOrderLayoutSavedPayload } from './supplier-order-layout-saved.payload';
 import { EventEntity } from '../../entities/event.entity';
 import { PushEventDto } from '../dto/push-events.dto';
 import { ProveedorCreadoPayload } from './proveedor-creado.payload';
@@ -12,6 +13,8 @@ function canonical(
 ): Record<string, unknown> {
   try {
     switch (type) {
+      case SupplierOrderLayoutSavedPayload.eventType:
+        return SupplierOrderLayoutSavedPayload.fromJson(payload).toJson();
       case ProveedorCreadoPayload.eventType:
         return ProveedorCreadoPayload.fromJson(payload).toJson();
       case ProveedorActualizadoPayload.eventType:
@@ -51,7 +54,9 @@ function hasProductContractFields(payload: Record<string, unknown>): boolean {
       (v) =>
         v &&
         typeof v === 'object' &&
-        ('suppliers' in v || 'minimum_stock_atomic' in v || 'barcode_source' in v),
+        ('suppliers' in v ||
+          'minimum_stock_atomic' in v ||
+          'barcode_source' in v),
     )
   )
     return true;
@@ -65,6 +70,8 @@ function hasProductContractFields(payload: Record<string, unknown>): boolean {
 /** Sobre estricto compartido por proveedores y los campos actuales de producto. */
 export function isSupplierContractEvent(event: PushEventDto): boolean {
   return (
+    event?.aggregate_type === SupplierOrderLayoutSavedPayload.aggregateType ||
+    event?.event_type === SupplierOrderLayoutSavedPayload.eventType ||
     event?.aggregate_type === 'supplier_order' ||
     event?.event_type === ProveedorCreadoPayload.eventType ||
     event?.event_type === ProveedorActualizadoPayload.eventType ||
@@ -78,7 +85,10 @@ export function supplierDuplicateMatches(
   old: EventEntity,
 ): boolean {
   const relevant =
-    event.aggregate_type === 'supplier_order' || old.aggregateType === 'supplier_order' ||
+    event.aggregate_type === SupplierOrderLayoutSavedPayload.aggregateType ||
+    old.aggregateType === SupplierOrderLayoutSavedPayload.aggregateType ||
+    event.aggregate_type === 'supplier_order' ||
+    old.aggregateType === 'supplier_order' ||
     event.aggregate_type === 'supplier' ||
     old.aggregateType === 'supplier' ||
     (event.aggregate_type === 'product' &&

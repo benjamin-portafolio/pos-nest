@@ -1,3 +1,4 @@
+import { SupplierOrderLayoutSavedPayload } from '../sync/payloads/supplier-order-layout-saved.payload';
 import { CajaCompartidaActualizadaPayload } from '../sync/payloads/caja-compartida-actualizada.payload';
 import { SupplierReceiptConfirmedPayload } from '../sync/payloads/supplier-receipt-confirmed-payload';
 import { SupplierOrderDraftSavedPayload } from '../sync/payloads/supplier-order-draft-saved-payload';
@@ -46,6 +47,17 @@ export function recoveryEventReferences(
       relationship: 'affects',
     },
   ];
+  if (e.event_type === SupplierOrderLayoutSavedPayload.eventType) {
+    const p = SupplierOrderLayoutSavedPayload.fromJson(e.payload);
+    refs.push(
+      { ref_type: 'supplier', ref_id: p.supplierId, relationship: 'uses' },
+      ...p.after.map((id) => ({
+        ref_type: 'product_variant',
+        ref_id: id,
+        relationship: 'uses',
+      })),
+    );
+  }
   if (e.event_type === RecursoInventarioCreadoPayload.eventType) {
     const p = RecursoInventarioCreadoPayload.fromJson(e.payload);
     refs.push({

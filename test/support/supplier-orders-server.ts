@@ -1,3 +1,6 @@
+import { ConfigService } from '@nestjs/config';
+import { RecoveryAdminGuard } from '../../src/recovery/recovery-admin.guard';
+import { SupplierOrderLayoutEventHandler } from '../../src/sync/supplier-order-layout-event.handler';
 import { CashEventHandler } from '../../src/sync/cash-event.handler';
 import { SupplierOrderEventHandler } from '../../src/sync/supplier-order-event.handler';
 import { CreateSupplierOrders1795046400000 } from '../../src/migrations/1795046400000-CreateSupplierOrders';
@@ -45,6 +48,7 @@ async function main() {
   const database = await new DataSource({
     ...options,
     schema,
+    uuidExtension: 'pgcrypto',
     extra: { options: `-c search_path=${schema},public` },
     entities: [join(__dirname, '../../src/entities/*.entity.ts')],
     synchronize: true,
@@ -97,10 +101,12 @@ async function main() {
       undefined,
       undefined,
       new SupplierOrderEventHandler(conflicts),
+      new SupplierOrderLayoutEventHandler(conflicts),
     );
   @Module({
     controllers: [SyncController],
     providers: [
+      { provide: RecoveryAdminGuard, useValue: new RecoveryAdminGuard(new ConfigService({})) },
       EventsGateway,
       { provide: SyncService, useFactory: service, inject: [EventsGateway] },
     ],

@@ -1,3 +1,7 @@
+import { SupplierOrderLayoutEntity } from './entities/supplier-order-layout.entity';
+import { SupplierOrderLayoutItemEntity } from './entities/supplier-order-layout-item.entity';
+import { CreateSupplierOrderLayouts1796428800000 } from './migrations/1796428800000-CreateSupplierOrderLayouts';
+import { SupplierOrderLayoutEventHandler } from './sync/supplier-order-layout-event.handler';
 import { AddCompactBarcodes1796256000000 } from './migrations/1796256000000-AddCompactBarcodes';
 import { AddBarcodeGenerationDate1796169600000 } from './migrations/1796169600000-AddBarcodeGenerationDate';
 import { CreateBarcodeAllocation1796083200000 } from './migrations/1796083200000-CreateBarcodeAllocation';
@@ -123,6 +127,7 @@ import { FinancialReportController } from './reports/financial-report.controller
           CreateBarcodeAllocation1796083200000,
           AddSharedCash1795737600000,
           CreateSupplierOrders1795046400000,
+          CreateSupplierOrderLayouts1796428800000,
           CreateRecoveryProtocol1794096000000,
           CreateRecoveryDataset1794182400000,
           CreateConnectionAttempts1794355200000,
@@ -135,6 +140,8 @@ import { FinancialReportController } from './reports/financial-report.controller
         ],
         migrationsRun: false,
         entities: [
+          SupplierOrderLayoutEntity,
+          SupplierOrderLayoutItemEntity,
           SupplierOrderEntity,
           SupplierOrderItemEntity,
           SupplierReceiptEntity,
@@ -214,6 +221,7 @@ import { FinancialReportController } from './reports/financial-report.controller
     AbonoClienteEventHandler,
     ClienteEventHandler,
     ProveedorEventHandler,
+    SupplierOrderLayoutEventHandler,
     SupplierOrderEventHandler,
     VentaEventHandler,
     FinancialCategoryEventHandler,

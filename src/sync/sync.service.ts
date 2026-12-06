@@ -1,3 +1,5 @@
+import { SupplierOrderLayoutEventHandler } from './supplier-order-layout-event.handler';
+import { SupplierOrderLayoutSavedPayload } from './payloads/supplier-order-layout-saved.payload';
 import { ServerStateService } from '../recovery/server-state.service';
 import { SaleAdjustmentEventHandler } from './sale-adjustment-event.handler';
 import {
@@ -146,6 +148,8 @@ export class SyncService {
     @Optional() private readonly recoveryState?: ServerStateService,
     @Optional()
     private readonly supplierOrderEventHandler?: SupplierOrderEventHandler,
+    @Optional()
+    private readonly supplierOrderLayoutEventHandler?: SupplierOrderLayoutEventHandler,
   ) {}
 
   async health(): Promise<SyncHealthResponseDto> {
@@ -155,6 +159,9 @@ export class SyncService {
       status: 'ok',
       capabilities: [
         ...(this.cashEventHandler ? ['shared_cash_v1'] : []),
+        ...(this.supplierOrderLayoutEventHandler
+          ? [SupplierOrderLayoutSavedPayload.capability]
+          : []),
         'offer_pricing_v2',
         'product_suppliers_v1',
         'supplier_replenishment_v1',
@@ -170,7 +177,10 @@ export class SyncService {
     };
   }
 
-  async pushEvents(body: PushEventsDto, allowCashException = false): Promise<PushEventsResponseDto> {
+  async pushEvents(
+    body: PushEventsDto,
+    allowCashException = false,
+  ): Promise<PushEventsResponseDto> {
     if (!body || !Array.isArray(body.events)) {
       throw new BadRequestException(
         'El body debe incluir events como arreglo.',
@@ -181,7 +191,11 @@ export class SyncService {
     const acceptedEvents: EventEntity[] = [];
 
     for (const event of body.events) {
-      const result = await this.processEvent(body.device_id, event, allowCashException);
+      const result = await this.processEvent(
+        body.device_id,
+        event,
+        allowCashException,
+      );
       results.push(result);
 
       if (result.status === 'accepted') {
@@ -429,6 +443,8 @@ export class SyncService {
       this.cashEventHandler?.supports(event.event_type) ?? false;
     const isPaymentEvent =
       this.abonoClienteEventHandler?.supports(event.event_type) ?? false;
+    const isSupplierOrderLayoutEvent =
+      this.supplierOrderLayoutEventHandler?.supports(event.event_type) ?? false;
     const isSupplierOrderEvent =
       this.supplierOrderEventHandler?.supports(event.event_type) ?? false;
     const isSupplierEvent =
@@ -459,6 +475,7 @@ export class SyncService {
       !isAdjustment &&
       !isClienteEvent &&
       !isSupplierEvent &&
+      !isSupplierOrderLayoutEvent &&
       !isSupplierOrderEvent &&
       !isPaymentEvent &&
       !isFinancialCategoryEvent &&
@@ -519,6 +536,7 @@ export class SyncService {
         // optimistic read before the transaction lets two saves race: the loser
         // can overwrite the accepted event with a conflict outcome.
         if (
+          isSupplierOrderLayoutEvent ||
           isSupplierOrderEvent ||
           isSupplierEvent ||
           isProductEvent ||
@@ -547,12 +565,26 @@ export class SyncService {
                 );
           }
         }
-        if (isCashEvent) return this.cashEventHandler!.apply(manager, event, allowCashException);
+        if (isCashEvent)
+          return this.cashEventHandler!.apply(
+            manager,
+            event,
+            allowCashException,
+          );
         const applyOperation = () => {
           if (isAdjustment)
             return this.saleAdjustmentEventHandler!.apply(manager, event);
           if (isPaymentEvent)
             return this.abonoClienteEventHandler!.apply(manager, event);
+          if (isSupplierOrderLayoutEvent)
+            return this.supplierOrderLayoutEventHandler!.apply(manager, event);
+          if (isSupplierOrderLayoutEvent)
+            return this.dataSource.transaction((manager) =>
+              this.supplierOrderLayoutEventHandler!.saveUniqueViolationConflict(
+                manager,
+                event,
+              ),
+            );
           if (isSupplierOrderEvent)
             return this.supplierOrderEventHandler!.apply(manager, event);
           if (isSupplierEvent)
@@ -653,6 +685,13 @@ export class SyncService {
       if (isPaymentEvent)
         return this.dataSource.transaction((manager) =>
           this.abonoClienteEventHandler!.saveUniqueViolationConflict(
+            manager,
+            event,
+          ),
+        );
+      if (isSupplierOrderLayoutEvent)
+        return this.dataSource.transaction((manager) =>
+          this.supplierOrderLayoutEventHandler!.saveUniqueViolationConflict(
             manager,
             event,
           ),

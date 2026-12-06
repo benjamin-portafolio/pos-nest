@@ -40,6 +40,8 @@ export class RecoveryPublicationService {
       'recipe_components',
       'variant_suppliers',
       'variant_inventory_memory',
+      'supplier_order_layouts',
+      'supplier_order_layout_items',
       'supplier_orders',
       'supplier_order_items',
       'sales',

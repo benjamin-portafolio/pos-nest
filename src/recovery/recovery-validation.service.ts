@@ -1,3 +1,5 @@
+import { SupplierOrderLayoutSavedPayload } from '../sync/payloads/supplier-order-layout-saved.payload';
+import { validateRecoverySupplierOrderLayouts } from './recovery-supplier-order-layout-validation';
 import { SupplierReceiptConfirmedPayload } from '../sync/payloads/supplier-receipt-confirmed-payload';
 import { SupplierOrderClosedPayload } from '../sync/payloads/supplier-order-closed-payload';
 import { validateRecoverySupplierOrders } from './recovery-supplier-order-validation';
@@ -104,6 +106,7 @@ export class RecoveryValidationService {
     );
     if (unitMismatch) recoveryError(422, 'invalid_seed_units');
     const parsers = [
+      SupplierOrderLayoutSavedPayload,
       SupplierReceiptConfirmedPayload,
       SupplierOrderClosedPayload,
       SupplierOrderDraftSavedPayload,
@@ -280,6 +283,7 @@ export class RecoveryValidationService {
     );
     if (missingProvenance)
       recoveryError(422, 'missing_event_provenance', missingProvenance);
+    await validateRecoverySupplierOrderLayouts(m);
     await validateRecoverySupplierOrders(m);
     await validateRecoveryCatalog(m);
     await validateRecoverySales(m);
