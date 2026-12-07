@@ -17,7 +17,7 @@ export function configureRecoveryBodyParser(app: INestApplication) {
       })(req, res, next);
     return next();
   });
-  app.use(json({ limit: '100kb', inflate: false }));
+  app.use(json({ limit: '1024kb', inflate: false }));
   app.use((error, _req, res, _next) => {
     res.status(error.status ?? 400).json({
       code: error.status === 413 ? 'body_too_large' : 'invalid_request_body',
