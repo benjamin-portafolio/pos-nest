@@ -1,3 +1,4 @@
+import { CustomerCardBatchIssuedPayload } from '../sync/payloads/customer-card-batch-issued.payload';
 import { SupplierOrderLayoutSavedPayload } from '../sync/payloads/supplier-order-layout-saved.payload';
 import { CajaCompartidaActualizadaPayload } from '../sync/payloads/caja-compartida-actualizada.payload';
 import { SupplierReceiptConfirmedPayload } from '../sync/payloads/supplier-receipt-confirmed-payload';
@@ -47,6 +48,18 @@ export function recoveryEventReferences(
       relationship: 'affects',
     },
   ];
+  if (e.event_type === CustomerCardBatchIssuedPayload.eventType) {
+    const p = CustomerCardBatchIssuedPayload.fromJson(e.payload);
+    for (const c of p.cards)
+      refs.push(
+        { ref_type: 'customer_card', ref_id: c.id, relationship: 'affects' },
+        {
+          ref_type: 'customer_card_code',
+          ref_id: c.code,
+          relationship: 'requires_unique',
+        },
+      );
+  }
   if (e.event_type === SupplierOrderLayoutSavedPayload.eventType) {
     const p = SupplierOrderLayoutSavedPayload.fromJson(e.payload);
     refs.push(

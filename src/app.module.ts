@@ -1,3 +1,8 @@
+import { CustomerCardEventHandler } from './sync/customer-card-event.handler';
+import { CustomerCardBatchEntity } from './entities/customer-card-batch.entity';
+import { CustomerCardEntity } from './entities/customer-card.entity';
+import { LoyaltyProgramEntity } from './entities/loyalty-program.entity';
+import { CreateCustomerCards1796601600000 } from './migrations/1796601600000-CreateCustomerCards';
 import { SupplierOrderLayoutEntity } from './entities/supplier-order-layout.entity';
 import { SupplierOrderLayoutItemEntity } from './entities/supplier-order-layout-item.entity';
 import { CreateSupplierOrderLayouts1796428800000 } from './migrations/1796428800000-CreateSupplierOrderLayouts';
@@ -128,6 +133,7 @@ import { FinancialReportController } from './reports/financial-report.controller
           AddSharedCash1795737600000,
           CreateSupplierOrders1795046400000,
           CreateSupplierOrderLayouts1796428800000,
+          CreateCustomerCards1796601600000,
           CreateRecoveryProtocol1794096000000,
           CreateRecoveryDataset1794182400000,
           CreateConnectionAttempts1794355200000,
@@ -140,6 +146,9 @@ import { FinancialReportController } from './reports/financial-report.controller
         ],
         migrationsRun: false,
         entities: [
+          CustomerCardBatchEntity,
+          CustomerCardEntity,
+          LoyaltyProgramEntity,
           SupplierOrderLayoutEntity,
           SupplierOrderLayoutItemEntity,
           SupplierOrderEntity,
@@ -221,6 +230,7 @@ import { FinancialReportController } from './reports/financial-report.controller
     AbonoClienteEventHandler,
     ClienteEventHandler,
     ProveedorEventHandler,
+    CustomerCardEventHandler,
     SupplierOrderLayoutEventHandler,
     SupplierOrderEventHandler,
     VentaEventHandler,

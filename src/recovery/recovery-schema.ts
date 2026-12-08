@@ -28,6 +28,9 @@ export const BUSINESS_TABLES = [
   'sale_reconciliation_effects',
   'sales',
   'suppliers',
+  'loyalty_programs',
+  'customer_card_batches',
+  'customer_cards',
   'supplier_order_layouts',
   'supplier_order_layout_items',
   'supplier_orders',
@@ -74,6 +77,7 @@ export const SCHEMA_FINGERPRINT_SQL = `SELECT encode(sha256(convert_to(string_ag
 
 export const ADMITTED_MIGRATIONS = [
   'CreateSupplierOrderLayouts1796428800000',
+  'CreateCustomerCards1796601600000',
   'AddCompactBarcodes1796256000000',
   'AddBarcodeGenerationDate1796169600000',
   'CreateBarcodeAllocation1796083200000',

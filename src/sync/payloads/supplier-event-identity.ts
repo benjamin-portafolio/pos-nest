@@ -1,3 +1,5 @@
+import { CustomerCardBatchIssuedPayload } from './customer-card-batch-issued.payload';
+import { LoyaltyProgramSavedPayload } from './loyalty-program-saved.payload';
 import { SupplierOrderLayoutSavedPayload } from './supplier-order-layout-saved.payload';
 import { EventEntity } from '../../entities/event.entity';
 import { PushEventDto } from '../dto/push-events.dto';
@@ -13,6 +15,10 @@ function canonical(
 ): Record<string, unknown> {
   try {
     switch (type) {
+      case CustomerCardBatchIssuedPayload.eventType:
+        return CustomerCardBatchIssuedPayload.fromJson(payload).toJson();
+      case LoyaltyProgramSavedPayload.eventType:
+        return LoyaltyProgramSavedPayload.fromJson(payload).toJson();
       case SupplierOrderLayoutSavedPayload.eventType:
         return SupplierOrderLayoutSavedPayload.fromJson(payload).toJson();
       case ProveedorCreadoPayload.eventType:
@@ -70,6 +76,9 @@ function hasProductContractFields(payload: Record<string, unknown>): boolean {
 /** Sobre estricto compartido por proveedores y los campos actuales de producto. */
 export function isSupplierContractEvent(event: PushEventDto): boolean {
   return (
+    ['customer_card_batch', 'loyalty_program'].includes(
+      event?.aggregate_type,
+    ) ||
     event?.aggregate_type === SupplierOrderLayoutSavedPayload.aggregateType ||
     event?.event_type === SupplierOrderLayoutSavedPayload.eventType ||
     event?.aggregate_type === 'supplier_order' ||
@@ -85,6 +94,9 @@ export function supplierDuplicateMatches(
   old: EventEntity,
 ): boolean {
   const relevant =
+    [event.aggregate_type, old.aggregateType].some((t) =>
+      ['customer_card_batch', 'loyalty_program'].includes(t),
+    ) ||
     event.aggregate_type === SupplierOrderLayoutSavedPayload.aggregateType ||
     old.aggregateType === SupplierOrderLayoutSavedPayload.aggregateType ||
     event.aggregate_type === 'supplier_order' ||

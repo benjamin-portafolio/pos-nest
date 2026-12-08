@@ -1,3 +1,6 @@
+import { CustomerCardBatchIssuedPayload } from '../sync/payloads/customer-card-batch-issued.payload';
+import { LoyaltyProgramSavedPayload } from '../sync/payloads/loyalty-program-saved.payload';
+import { validateRecoveryCustomerCards } from './recovery-customer-card-validation';
 import { SupplierOrderLayoutSavedPayload } from '../sync/payloads/supplier-order-layout-saved.payload';
 import { validateRecoverySupplierOrderLayouts } from './recovery-supplier-order-layout-validation';
 import { SupplierReceiptConfirmedPayload } from '../sync/payloads/supplier-receipt-confirmed-payload';
@@ -106,6 +109,8 @@ export class RecoveryValidationService {
     );
     if (unitMismatch) recoveryError(422, 'invalid_seed_units');
     const parsers = [
+      CustomerCardBatchIssuedPayload,
+      LoyaltyProgramSavedPayload,
       SupplierOrderLayoutSavedPayload,
       SupplierReceiptConfirmedPayload,
       SupplierOrderClosedPayload,
@@ -283,6 +288,7 @@ export class RecoveryValidationService {
     );
     if (missingProvenance)
       recoveryError(422, 'missing_event_provenance', missingProvenance);
+    await validateRecoveryCustomerCards(m);
     await validateRecoverySupplierOrderLayouts(m);
     await validateRecoverySupplierOrders(m);
     await validateRecoveryCatalog(m);

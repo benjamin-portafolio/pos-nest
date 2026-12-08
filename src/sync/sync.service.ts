@@ -1,3 +1,4 @@
+import { CustomerCardEventHandler } from './customer-card-event.handler';
 import { SupplierOrderLayoutEventHandler } from './supplier-order-layout-event.handler';
 import { SupplierOrderLayoutSavedPayload } from './payloads/supplier-order-layout-saved.payload';
 import { ServerStateService } from '../recovery/server-state.service';
@@ -150,6 +151,8 @@ export class SyncService {
     private readonly supplierOrderEventHandler?: SupplierOrderEventHandler,
     @Optional()
     private readonly supplierOrderLayoutEventHandler?: SupplierOrderLayoutEventHandler,
+    @Optional()
+    private readonly customerCardEventHandler?: CustomerCardEventHandler,
   ) {}
 
   async health(): Promise<SyncHealthResponseDto> {
@@ -158,6 +161,12 @@ export class SyncService {
     return {
       status: 'ok',
       capabilities: [
+        ...(this.customerCardEventHandler &&
+        (await this.customerCardEventHandler.isInstalled(
+          this.dataSource.manager,
+        ))
+          ? ['customer_cards_v1']
+          : []),
         ...(this.cashEventHandler ? ['shared_cash_v1'] : []),
         ...(this.supplierOrderLayoutEventHandler
           ? [SupplierOrderLayoutSavedPayload.capability]
@@ -443,6 +452,8 @@ export class SyncService {
       this.cashEventHandler?.supports(event.event_type) ?? false;
     const isPaymentEvent =
       this.abonoClienteEventHandler?.supports(event.event_type) ?? false;
+    const isCustomerCardEvent =
+      this.customerCardEventHandler?.supports(event.event_type) ?? false;
     const isSupplierOrderLayoutEvent =
       this.supplierOrderLayoutEventHandler?.supports(event.event_type) ?? false;
     const isSupplierOrderEvent =
@@ -475,6 +486,7 @@ export class SyncService {
       !isAdjustment &&
       !isClienteEvent &&
       !isSupplierEvent &&
+      !isCustomerCardEvent &&
       !isSupplierOrderLayoutEvent &&
       !isSupplierOrderEvent &&
       !isPaymentEvent &&
@@ -536,6 +548,7 @@ export class SyncService {
         // optimistic read before the transaction lets two saves race: the loser
         // can overwrite the accepted event with a conflict outcome.
         if (
+          isCustomerCardEvent ||
           isSupplierOrderLayoutEvent ||
           isSupplierOrderEvent ||
           isSupplierEvent ||
@@ -572,6 +585,8 @@ export class SyncService {
             allowCashException,
           );
         const applyOperation = () => {
+          if (isCustomerCardEvent)
+            return this.customerCardEventHandler!.apply(manager, event);
           if (isAdjustment)
             return this.saleAdjustmentEventHandler!.apply(manager, event);
           if (isPaymentEvent)
@@ -685,6 +700,13 @@ export class SyncService {
       if (isPaymentEvent)
         return this.dataSource.transaction((manager) =>
           this.abonoClienteEventHandler!.saveUniqueViolationConflict(
+            manager,
+            event,
+          ),
+        );
+      if (isCustomerCardEvent)
+        return this.dataSource.transaction((manager) =>
+          this.customerCardEventHandler!.saveUniqueViolationConflict(
             manager,
             event,
           ),
