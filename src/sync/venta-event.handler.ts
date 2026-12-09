@@ -345,6 +345,15 @@ export class VentaEventHandler {
     p: VentaConfirmadaPayload,
   ): Promise<void> {
     const refs = [
+      ...(p.loyalty
+        ? [
+            {
+              refType: 'loyalty_account',
+              refId: p.clienteId!,
+              relationship: 'affects',
+            },
+          ]
+        : []),
       { refType: 'sale', refId: e.aggregateId, relationship: 'affects' },
       ...(p.paymentId
         ? [{ refType: 'payment', refId: p.paymentId, relationship: 'affects' }]

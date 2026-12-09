@@ -1,3 +1,5 @@
+import { CustomerLoyaltyProjector } from '../sync/customer-loyalty.projector';
+import { CustomerCardAssignedPayload } from '../sync/payloads/customer-card-assigned.payload';
 import { EntityManager } from 'typeorm';
 import { CustomerCardBatchIssuedPayload } from '../sync/payloads/customer-card-batch-issued.payload';
 import {
@@ -10,6 +12,72 @@ import {
 } from './recovery-business-validation';
 import { canonical } from './recovery-contract';
 export async function validateRecoveryCustomerCards(m: EntityManager) {
+  const assignments = await m.query<Record<string, unknown>[]>(
+    'SELECT * FROM customer_card_assignments',
+  );
+  const seenAssignments = new Set<string>();
+  for (const a of assignments) {
+    const [e] = await m.query<Record<string, unknown>[]>(
+      'SELECT * FROM events WHERE event_id=$1',
+      [a.created_event_id],
+    );
+    check(!!e, 'customer_card_assignments', String(a.id), 'event');
+    const p = CustomerCardAssignedPayload.fromJson(e.payload);
+    const [card] = await m.query<Record<string, unknown>[]>(
+      'SELECT created_event_id FROM customer_cards WHERE id=$1',
+      [p.cardId],
+    );
+    const [customer] = await m.query<Record<string, unknown>[]>(
+      'SELECT created_event_id FROM clientes WHERE cliente_id=$1',
+      [p.clienteId],
+    );
+    check(
+      e.event_type === CustomerCardAssignedPayload.eventType &&
+        e.aggregate_type === CustomerCardAssignedPayload.aggregateType &&
+        e.aggregate_id === p.cardId &&
+        e.base_version === 1 &&
+        e.base_server_sequence == null &&
+        a.id === p.cardId &&
+        a.card_id === p.cardId &&
+        a.cliente_id === p.clienteId &&
+        a.created_event_id === a.last_event_id &&
+        a.last_server_sequence === e.server_sequence &&
+        a.version === 1 &&
+        a.active &&
+        card?.created_event_id === p.issuedEventId &&
+        customer?.created_event_id === p.clienteEventId,
+      'customer_card_assignments',
+      String(a.id),
+      'history',
+    );
+    seenAssignments.add(String(e.event_id));
+  }
+  for await (const e of history(m, "event_type='customer_card_assigned'", []))
+    check(
+      seenAssignments.has(String(e.event_id)),
+      'customer_card_assignments',
+      String(e.event_id),
+      'missing',
+    );
+  await m.transaction(async (m) => {
+    await m.query('SAVEPOINT loyalty_validation');
+    try {
+      const sql =
+        'SELECT id,active,version,created_event_id,last_event_id,last_server_sequence,sale_id,cliente_id,kind,points_atoms::text,state,partial_cost,occurred_at_ms FROM loyalty_movements ORDER BY id';
+      const before: unknown = await m.query(sql);
+      await new CustomerLoyaltyProjector().rebuild(m);
+      const after: unknown = await m.query(sql);
+      check(
+        canonical(before) === canonical(after),
+        'loyalty_movements',
+        'ledger',
+        'history',
+      );
+    } finally {
+      await m.query('ROLLBACK TO SAVEPOINT loyalty_validation');
+      await m.query('RELEASE SAVEPOINT loyalty_validation');
+    }
+  });
   const seen = new Set<string>();
   for await (const raw of history(
     m,

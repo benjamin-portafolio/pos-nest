@@ -1,3 +1,6 @@
+import { CustomerCardAssignmentEntity } from './entities/customer-card-assignment.entity';
+import { LoyaltyMovementEntity } from './entities/loyalty-movement.entity';
+import { CreateCustomerLoyalty1796688000000 } from './migrations/1796688000000-CreateCustomerLoyalty';
 import { CustomerCardEventHandler } from './sync/customer-card-event.handler';
 import { CustomerCardBatchEntity } from './entities/customer-card-batch.entity';
 import { CustomerCardEntity } from './entities/customer-card.entity';
@@ -134,6 +137,7 @@ import { FinancialReportController } from './reports/financial-report.controller
           CreateSupplierOrders1795046400000,
           CreateSupplierOrderLayouts1796428800000,
           CreateCustomerCards1796601600000,
+          CreateCustomerLoyalty1796688000000,
           CreateRecoveryProtocol1794096000000,
           CreateRecoveryDataset1794182400000,
           CreateConnectionAttempts1794355200000,
@@ -146,6 +150,8 @@ import { FinancialReportController } from './reports/financial-report.controller
         ],
         migrationsRun: false,
         entities: [
+          CustomerCardAssignmentEntity,
+          LoyaltyMovementEntity,
           CustomerCardBatchEntity,
           CustomerCardEntity,
           LoyaltyProgramEntity,

@@ -1,3 +1,4 @@
+import { CustomerCardAssignedPayload } from '../sync/payloads/customer-card-assigned.payload';
 import { CustomerCardBatchIssuedPayload } from '../sync/payloads/customer-card-batch-issued.payload';
 import { SupplierOrderLayoutSavedPayload } from '../sync/payloads/supplier-order-layout-saved.payload';
 import { CajaCompartidaActualizadaPayload } from '../sync/payloads/caja-compartida-actualizada.payload';
@@ -48,6 +49,13 @@ export function recoveryEventReferences(
       relationship: 'affects',
     },
   ];
+  if (e.event_type === CustomerCardAssignedPayload.eventType) {
+    const p = CustomerCardAssignedPayload.fromJson(e.payload);
+    refs.push(
+      { ref_type: 'customer_card', ref_id: p.cardId, relationship: 'uses' },
+      { ref_type: 'cliente', ref_id: p.clienteId, relationship: 'uses' },
+    );
+  }
   if (e.event_type === CustomerCardBatchIssuedPayload.eventType) {
     const p = CustomerCardBatchIssuedPayload.fromJson(e.payload);
     for (const c of p.cards)
@@ -213,6 +221,12 @@ export function recoveryEventReferences(
     refs.push({ ref_type, ref_id, relationship });
   if (e.event_type === VentaConfirmadaPayload.eventType) {
     const p = VentaConfirmadaPayload.fromJson(e.payload);
+    if (p.loyalty)
+      refs.push({
+        ref_type: 'loyalty_account',
+        ref_id: p.clienteId!,
+        relationship: 'affects',
+      });
     if (p.paymentId) add('payment', p.paymentId);
     if (p.clienteId) add('cliente', p.clienteId, 'uses');
     if (p.paymentMethod === 'credit') {

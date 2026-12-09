@@ -1,3 +1,7 @@
+import { CustomerCardAssignmentEntity } from '../entities/customer-card-assignment.entity';
+import { ClienteEntity } from '../entities/cliente.entity';
+import { CustomerCardAssignedPayload } from './payloads/customer-card-assigned.payload';
+import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
@@ -112,6 +116,7 @@ export class CustomerCardEventHandler {
   }
   supports(type: string): boolean {
     return [
+      CustomerCardAssignedPayload.eventType,
       CustomerCardBatchIssuedPayload.eventType,
       LoyaltyProgramSavedPayload.eventType,
     ].includes(type);
@@ -151,6 +156,8 @@ export class CustomerCardEventHandler {
             event.event_id,
             'El event_id ya existe con otro contenido.',
           );
+    if (event.event_type === CustomerCardAssignedPayload.eventType)
+      return this.assign(manager, event);
     if (event.event_type === LoyaltyProgramSavedPayload.eventType)
       return this.program(manager, event);
     let p: CustomerCardBatchIssuedPayload;
@@ -206,6 +213,64 @@ export class CustomerCardEventHandler {
         lastServerSequence: saved.serverSequence,
       })),
     );
+    await this.saveRef(manager, saved);
+    return this.result(saved, 'accepted');
+  }
+  private async assign(
+    manager: EntityManager,
+    event: PushEventDto,
+  ): Promise<PushEventResultDto> {
+    if (!(await CustomerLoyaltyProjector.isInstalled(manager)))
+      return this.rejected(
+        event.event_id,
+        'Instala la migración de asignaciones y puntos.',
+      );
+    let p: CustomerCardAssignedPayload;
+    try {
+      p = CustomerCardAssignedPayload.fromJson(event.payload);
+      if (
+        event.aggregate_type !== CustomerCardAssignedPayload.aggregateType ||
+        event.aggregate_id !== p.cardId ||
+        event.base_version !== 1 ||
+        event.base_server_sequence != null
+      )
+        throw new Error('Sobre de asignación inválido.');
+    } catch (error) {
+      return this.rejected(event.event_id, (error as Error).message);
+    }
+    event = { ...event, payload: p.toJson() };
+    const prior = await manager.findOneBy(CustomerCardAssignmentEntity, {
+      cardId: p.cardId,
+    });
+    const card = await manager.findOneBy(CustomerCardEntity, { id: p.cardId });
+    const customer = await manager.findOneBy(ClienteEntity, {
+      id: p.clienteId,
+    });
+    const deps = await Promise.all(
+      p.dependencies.map((eventId) =>
+        manager.findOneBy(EventEntity, { eventId }),
+      ),
+    );
+    if (
+      prior ||
+      !card ||
+      card.createdEventId !== p.issuedEventId ||
+      !customer ||
+      !customer.active ||
+      customer.createdEventId !== p.clienteEventId ||
+      deps.some((d) => d?.syncStatus !== EventSyncStatus.SYNCED)
+    ) {
+      return this.saveConflict(manager, event, prior?.createdEventId ?? null);
+    }
+    const saved = await this.saveEvent(manager, event, EventSyncStatus.SYNCED);
+    await manager.insert(CustomerCardAssignmentEntity, {
+      id: p.cardId,
+      cardId: p.cardId,
+      clienteId: p.clienteId,
+      createdEventId: event.event_id,
+      lastEventId: event.event_id,
+      lastServerSequence: saved.serverSequence,
+    });
     await this.saveRef(manager, saved);
     return this.result(saved, 'accepted');
   }
@@ -355,6 +420,13 @@ export class CustomerCardEventHandler {
         relationship: 'affects',
       },
     ];
+    if (event.eventType === CustomerCardAssignedPayload.eventType) {
+      const p = CustomerCardAssignedPayload.fromJson(event.payload);
+      refs.push(
+        { refType: 'customer_card', refId: p.cardId, relationship: 'uses' },
+        { refType: 'cliente', refId: p.clienteId, relationship: 'uses' },
+      );
+    }
     if (event.eventType === CustomerCardBatchIssuedPayload.eventType) {
       const p = CustomerCardBatchIssuedPayload.fromJson(event.payload);
       for (const c of p.cards)

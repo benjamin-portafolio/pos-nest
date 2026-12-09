@@ -1,3 +1,4 @@
+import { CustomerCardAssignedPayload } from '../sync/payloads/customer-card-assigned.payload';
 import { CustomerCardBatchIssuedPayload } from '../sync/payloads/customer-card-batch-issued.payload';
 import { LoyaltyProgramSavedPayload } from '../sync/payloads/loyalty-program-saved.payload';
 import { validateRecoveryCustomerCards } from './recovery-customer-card-validation';
@@ -109,6 +110,7 @@ export class RecoveryValidationService {
     );
     if (unitMismatch) recoveryError(422, 'invalid_seed_units');
     const parsers = [
+      CustomerCardAssignedPayload,
       CustomerCardBatchIssuedPayload,
       LoyaltyProgramSavedPayload,
       SupplierOrderLayoutSavedPayload,

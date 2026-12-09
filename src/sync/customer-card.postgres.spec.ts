@@ -1,3 +1,5 @@
+import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
+import { CreateCustomerLoyalty1796688000000 } from '../migrations/1796688000000-CreateCustomerLoyalty';
 import { EventsGateway } from '../events/events.gateway';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
@@ -96,7 +98,7 @@ integration('Tarjetas y programa: PostgreSQL efímero', () => {
     }).initialize();
     // Exercise the additive migration, preserving every predecessor table/row.
     await db.query<Record<string, unknown>[]>(
-      'DROP TABLE customer_cards,customer_card_batches,loyalty_programs',
+      'DROP TABLE loyalty_movements,customer_card_assignments,customer_cards,customer_card_batches,loyalty_programs',
     );
     await db.query<Record<string, unknown>[]>(
       `INSERT INTO clientes(cliente_id,nombre) VALUES($1,'Conservar')`,
@@ -119,6 +121,14 @@ integration('Tarjetas y programa: PostgreSQL efímero', () => {
       expect(await runner.hasTable('customer_cards')).toBe(false);
       await runner.startTransaction();
       await new CreateCustomerCards1796601600000().up(runner);
+      await runner.commitTransaction();
+      await runner.startTransaction();
+      await new CreateCustomerLoyalty1796688000000().up(runner);
+      await runner.rollbackTransaction();
+      expect(await runner.hasTable('customer_cards')).toBe(true);
+      expect(await runner.hasTable('loyalty_movements')).toBe(false);
+      await runner.startTransaction();
+      await new CreateCustomerLoyalty1796688000000().up(runner);
       await runner.commitTransaction();
     } finally {
       await runner.release();
@@ -154,6 +164,20 @@ integration('Tarjetas y programa: PostgreSQL efímero', () => {
       await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
       await admin.destroy();
     }
+  });
+  test('E2 capacidad física y pérdida de columna no se anuncian como instaladas', async () => {
+    expect((await service.health()).capabilities).toContain(
+      'customer_loyalty_v1',
+    );
+    const rollback = new Error('rollback del ensayo');
+    await expect(
+      db.transaction(async (m) => {
+        await m.query('ALTER TABLE loyalty_movements DROP COLUMN state');
+        expect(await CustomerLoyaltyProjector.isInstalled(m)).toBe(false);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(await CustomerLoyaltyProjector.isInstalled(db.manager)).toBe(true);
   });
   test('capacidad, recepción 1/8/9/200, repetición, atomicidad y unicidad', async () => {
     expect((await service.health()).capabilities).toContain(

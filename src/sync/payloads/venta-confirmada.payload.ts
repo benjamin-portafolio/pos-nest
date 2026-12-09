@@ -1,3 +1,4 @@
+import { LoyaltySaleSnapshot } from './loyalty-sale-snapshot';
 import { CashBindingPayload } from './cash-binding.payload';
 import { requiredRecord, requiredUuidV4 } from './inventory-movement.payload';
 
@@ -248,6 +249,7 @@ export class VentaConfirmadaPayload {
     readonly cash: CashBindingPayload | null,
     readonly pricingContractVersion: 2 | null,
     readonly pricingMode: 'normal' | 'offer' | null,
+    readonly loyalty: LoyaltySaleSnapshot | null,
   ) {}
   static fromJson(j: Record<string, unknown>): VentaConfirmadaPayload {
     if (
@@ -258,6 +260,9 @@ export class VentaConfirmadaPayload {
       !Array.isArray(j.dependency_event_ids)
     )
       throw new Error('Venta inválida.');
+    const loyalty =
+      j.loyalty == null ? null : LoyaltySaleSnapshot.fromJson(j.loyalty);
+    if (loyalty && j.cliente_id == null) throw new Error('Puntos sin cliente.');
     const credit = j.payment_method === 'credit';
     if (j.payment_reference != null && typeof j.payment_reference !== 'string')
       throw new Error('Referencia inválida.');
@@ -366,11 +371,13 @@ export class VentaConfirmadaPayload {
       CashBindingPayload.optional(j.cash, j.payment_method as string, total),
       version ? 2 : null,
       version ? (j.pricing_mode as 'normal' | 'offer') : null,
+      loyalty,
     );
   }
   toJson(): Record<string, unknown> {
     return {
       ...(this.cash ? { cash: this.cash.toJson() } : {}),
+      ...(this.loyalty ? { loyalty: this.loyalty.toJson() } : {}),
       payment_id: this.paymentId,
       payment_method: this.paymentMethod,
       ...(this.paymentReference != null

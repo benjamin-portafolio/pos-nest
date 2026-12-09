@@ -1,3 +1,4 @@
+import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
 import { CustomerCardEventHandler } from './customer-card-event.handler';
 import { SupplierOrderLayoutEventHandler } from './supplier-order-layout-event.handler';
 import { SupplierOrderLayoutSavedPayload } from './payloads/supplier-order-layout-saved.payload';
@@ -165,7 +166,14 @@ export class SyncService {
         (await this.customerCardEventHandler.isInstalled(
           this.dataSource.manager,
         ))
-          ? ['customer_cards_v1']
+          ? [
+              'customer_cards_v1',
+              ...((await CustomerLoyaltyProjector.isInstalled(
+                this.dataSource.manager,
+              ))
+                ? ['customer_loyalty_v1']
+                : []),
+            ]
           : []),
         ...(this.cashEventHandler ? ['shared_cash_v1'] : []),
         ...(this.supplierOrderLayoutEventHandler
@@ -584,6 +592,31 @@ export class SyncService {
             event,
             allowCashException,
           );
+        const loyaltyOperation =
+          isSaleEvent || isPaymentEvent || isAdjustment || isCustomerCardEvent;
+        if (loyaltyOperation)
+          await manager.query(
+            'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
+            ['customer_loyalty_v1'],
+          );
+        let carriesLoyalty = false;
+        if (isSaleEvent) {
+          try {
+            carriesLoyalty =
+              VentaConfirmadaPayload.fromJson(event.payload).loyalty != null;
+          } catch {
+            carriesLoyalty = false; /* The sale handler returns the typed rejection. */
+          }
+        }
+        if (
+          carriesLoyalty &&
+          !(await CustomerLoyaltyProjector.isInstalled(manager))
+        ) {
+          return this.rejectedResult(
+            event.event_id,
+            'Instala la migración de asignaciones y puntos antes de recibir ventas con puntos.',
+          );
+        }
         const applyOperation = () => {
           if (isCustomerCardEvent)
             return this.customerCardEventHandler!.apply(manager, event);
@@ -630,9 +663,15 @@ export class SyncService {
           }
           return this.applyEspacioCreado(manager, event);
         };
-        return this.cashEventHandler
+        const result = await (this.cashEventHandler
           ? this.cashEventHandler.operation(manager, event, applyOperation)
-          : applyOperation();
+          : applyOperation());
+        if (
+          loyaltyOperation &&
+          ['accepted', 'duplicate'].includes(result.status)
+        )
+          await new CustomerLoyaltyProjector().rebuild(manager);
+        return result;
       });
     } catch (error) {
       if (!this.isUniqueViolation(error)) throw error;

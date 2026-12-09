@@ -1,6 +1,6 @@
 import { Entity, PrimaryColumn, Column, Check } from 'typeorm';
 import { SyncProjectionEntity } from './sync-projection.entity';
-/** Configuración preparatoria, sin saldo ni cálculo. */
+/** Configuración versionada; el libro de puntos conserva su ejecución histórica. */
 @Entity({ name: 'loyalty_programs' })
 @Check(
   'ck_loyalty_program_identity',

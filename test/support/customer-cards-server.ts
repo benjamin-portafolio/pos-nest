@@ -1,3 +1,10 @@
+import { ProductoEventHandler } from '../../src/sync/producto-event.handler';
+import { ClienteEventHandler } from '../../src/sync/cliente-event.handler';
+import { VentaEventHandler } from '../../src/sync/venta-event.handler';
+import { AbonoClienteEventHandler } from '../../src/sync/abono-cliente-event.handler';
+import { SaleAdjustmentEventHandler } from '../../src/sync/sale-adjustment-event.handler';
+import { CustomerCreditProjector } from '../../src/sync/customer-credit.projector';
+import { CreateCustomerLoyalty1796688000000 } from '../../src/migrations/1796688000000-CreateCustomerLoyalty';
 import { EventsGateway } from '../../src/events/events.gateway';
 /** Dedicated ephemeral target; never loads application .env. */
 import 'reflect-metadata';
@@ -36,9 +43,10 @@ async function main() {
   }).initialize();
   await db.transaction(async (m) => {
     await m.query(
-      'DROP TABLE customer_cards,customer_card_batches,loyalty_programs',
+      'DROP TABLE loyalty_movements,customer_card_assignments,customer_cards,customer_card_batches,loyalty_programs',
     );
     await new CreateCustomerCards1796601600000().up(m.queryRunner!);
+    await new CreateCustomerLoyalty1796688000000().up(m.queryRunner!);
   });
   if (process.env.CUSTOMER_CARDS_ER_SQL) {
     const sql = readFileSync(
@@ -47,13 +55,14 @@ async function main() {
     ).replaceAll("'public'", `'${schema}'`);
     const [row] = await db.query<{ schema: Record<string, unknown> }[]>(sql);
     row.schema.source =
-      'PostgreSQL efímero; migración CreateCustomerCards1796601600000 aplicada solo al ensayo; 2026-12-07';
+      'PostgreSQL efímero; migraciones E1 y CreateCustomerLoyalty1796688000000 aplicadas solo al ensayo; 2026-12-08';
     writeFileSync(
       '/tmp/pos-cards-e1/postgresql-ensayo.json',
       JSON.stringify(row.schema, null, 2) + '\n',
     );
   }
   const conflicts = new SyncConflictService();
+  const credits = new CustomerCreditProjector();
   const service = new SyncService(
     db,
     {
@@ -61,22 +70,23 @@ async function main() {
     } as unknown as EventsGateway,
     conflicts,
     undefined,
+    new ProductoEventHandler(conflicts),
+    undefined,
+    new VentaEventHandler(conflicts, credits),
+    new ClienteEventHandler(conflicts),
+    new AbonoClienteEventHandler(credits, conflicts),
     undefined,
     undefined,
     undefined,
     undefined,
     undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
+    new SaleAdjustmentEventHandler(credits, conflicts),
     undefined,
     undefined,
     undefined,
     new CustomerCardEventHandler(conflicts),
   );
+
   @Module({
     controllers: [SyncController],
     providers: [

@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 import { SyncProjectionEntity } from './sync-projection.entity';
 import { CustomerCardBatchEntity } from './customer-card-batch.entity';
-/** Tarjeta emitida sin cliente asociado. */
+/** Tarjeta emitida; su titular se conserva en customer_card_assignments. */
 @Entity({ name: 'customer_cards' })
 @Unique('ux_customer_card_code', ['code'])
 @Unique('ux_customer_card_position', ['batchId', 'position'])

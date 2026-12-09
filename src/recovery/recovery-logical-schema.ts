@@ -1,5 +1,31 @@
 /** Closed wire v1 columns, paired with Flutter recovery_columns.dart (S3). */
 export const RECOVERY_COLUMNS: Record<string, Record<string, string>> = {
+  customer_card_assignments: {
+    active: 'boolean',
+    version: 'integer',
+    created_event_id: 'uuid',
+    last_event_id: 'uuid',
+    last_server_sequence: 'bigint',
+    id: 'uuid',
+    card_id: 'uuid',
+    cliente_id: 'uuid',
+  },
+  loyalty_movements: {
+    active: 'boolean',
+    version: 'integer',
+    created_event_id: 'uuid',
+    last_event_id: 'uuid',
+    last_server_sequence: 'bigint',
+    id: 'uuid',
+    sale_id: 'uuid',
+    cliente_id: 'uuid',
+    kind: 'text',
+    points_atoms: 'numeric',
+    state: 'text',
+    partial_cost: 'boolean',
+    occurred_at_ms: 'bigint',
+  },
+
   loyalty_programs: {
     active: 'boolean',
     version: 'integer',
@@ -508,6 +534,8 @@ export const RECOVERY_KEYS: Record<string, string[]> = {
   sale_payments: ['payment_id'],
   sale_reconciliation_effects: ['effect_id'],
   sales: ['sale_id'],
+  customer_card_assignments: ['id'],
+  loyalty_movements: ['id'],
   loyalty_programs: ['id'],
   customer_card_batches: ['id'],
   customer_cards: ['id'],
