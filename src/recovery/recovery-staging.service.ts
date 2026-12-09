@@ -1,3 +1,4 @@
+import { isRecognizedRecoverySource } from './recovery-source-schema';
 import { RECOVERY_SIDECAR_COLUMNS } from './recovery-sidecar-schema';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
@@ -11,28 +12,6 @@ import {
 import { RECOVERY_COLUMNS, RECOVERY_KEYS } from './recovery-logical-schema';
 import { recoveryError } from './recovery-errors';
 
-const recognizedSourceV10Fingerprints = new Set([
-  // Instalación creada con el esquema actual.
-  'c5a129e2d98ad16a28983fe6b97e2d3e5facbce09e474e8cccc39693fc021254',
-  // Instalación v8 reconocida, migrada por Flutter hasta v10.
-  'ef3bd9c5f9c5388a4d620126231bf49dffa81f86967923df312d001196b911c9',
-]);
-
-// S1 pedidos: firmas completas acreditadas por supplier_order_schema_test.dart.
-const recognizedSourceV11Fingerprints = new Set([
-  '22b3497e2ff19dd0cc02e2dc928bb03d4a0ea755a0cb76ab18dffc3fc15a1c26',
-  'e0f1a917e9a921777dc3026d6e200fc32238376ddcc2f95f26ac3801dd289ca8',
-  'ff1119d4d3c32ceb53f0ac5914e4fcce5bd528e20e528bf23d7aa025f3d92ebd',
-]);
-
-// Shared cash v12: actual Drift creation and all accredited v8-v11 migrations.
-const recognizedSourceV12Fingerprints = new Set([
-  '456519c74d37d0d18f1ce6fe8e920bad38819158d460d1d55b336366d6504250',
-  '68d89a00fff1a8171f133187228fdb496ab272b340a6d290a57fed9d735e5b8a',
-  '8b5ca9aa8625c996afd082ee764db323ff0aadb3de9d0668f681aa8b49302883',
-  '089b41e1d97f1586a6070f312fb5ccfdd0ff37761c2f630aba637236272ddc46',
-]);
-
 /** Reads one transport chunk at a time; typed rows stay private and durable in PG. */
 @Injectable()
 export class RecoveryStagingService {
@@ -44,23 +23,7 @@ export class RecoveryStagingService {
       recoveryError(422, 'source_not_eligible');
     if (BigInt(manifest.baseline_high_watermark) >= 9007199254740991n)
       recoveryError(422, 'sequence_exhausted');
-    // Exact physical signature produced and verified by S3, rather than accepting any version integer.
-    if (
-      !(
-        (manifest.source.schema_version === 12 &&
-          recognizedSourceV12Fingerprints.has(
-            manifest.source.schema_fingerprint,
-          )) ||
-        (manifest.source.schema_version === 10 &&
-          recognizedSourceV10Fingerprints.has(
-            manifest.source.schema_fingerprint,
-          )) ||
-        (manifest.source.schema_version === 11 &&
-          recognizedSourceV11Fingerprints.has(
-            manifest.source.schema_fingerprint,
-          ))
-      )
-    )
+    if (!isRecognizedRecoverySource(manifest.source))
       recoveryError(412, 'incompatible_source_schema');
     const [count] = await m.query(
       'SELECT count(*)::int AS count FROM recovery_chunks WHERE recovery_id=$1',

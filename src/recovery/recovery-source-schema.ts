@@ -1,0 +1,47 @@
+const recognizedSourceV10Fingerprints = new Set([
+  // Instalación creada con el esquema actual.
+  'c5a129e2d98ad16a28983fe6b97e2d3e5facbce09e474e8cccc39693fc021254',
+  // Instalación v8 reconocida, migrada por Flutter hasta v10.
+  'ef3bd9c5f9c5388a4d620126231bf49dffa81f86967923df312d001196b911c9',
+]);
+
+// S1 pedidos: firmas completas acreditadas por supplier_order_schema_test.dart.
+const recognizedSourceV11Fingerprints = new Set([
+  '22b3497e2ff19dd0cc02e2dc928bb03d4a0ea755a0cb76ab18dffc3fc15a1c26',
+  'e0f1a917e9a921777dc3026d6e200fc32238376ddcc2f95f26ac3801dd289ca8',
+  'ff1119d4d3c32ceb53f0ac5914e4fcce5bd528e20e528bf23d7aa025f3d92ebd',
+]);
+
+// Shared cash v12: actual Drift creation and all accredited v8-v11 migrations.
+const recognizedSourceV12Fingerprints = new Set([
+  '456519c74d37d0d18f1ce6fe8e920bad38819158d460d1d55b336366d6504250',
+  '68d89a00fff1a8171f133187228fdb496ab272b340a6d290a57fed9d735e5b8a',
+  '8b5ca9aa8625c996afd082ee764db323ff0aadb3de9d0668f681aa8b49302883',
+  '089b41e1d97f1586a6070f312fb5ccfdd0ff37761c2f630aba637236272ddc46',
+]);
+
+// Accredited with Flutter recovery_source_schema_test.dart, from historical DDL
+// migrated by prepareAppDatabase and the real Drift v18 creation path.
+const recognizedSourceV18Fingerprints = new Set([
+  '588cbab080ad33519f635e20a2a09f47c9b0731726c6de778d9a3abbb81d9cc4',
+  '5986dcaef2e1bd9ff2670fa5a4a66c9e68e492f3f2d9074b851b07cc22e430a1',
+  '5a5a62de452a22cbe037a36783353ff8dec3528df6a6bba65183a0c4db3ddc0d',
+  'a42c65490750548a8f2aa717bba236f865b08c5c58ff85aec559e02e5bcce706',
+  'b99cdadde4cd075ce7b9451d7ab66b23959c8c22b6c20deea9cb4cdef5f49738',
+  'dfccb37003459f336d44bc6d25029c66bb145a180f53c15021bcd4d214a307ba',
+]);
+
+export function isRecognizedRecoverySource(source: {
+  schema_version: number;
+  schema_fingerprint: string;
+}): boolean {
+  const versions = new Map([
+    [10, recognizedSourceV10Fingerprints],
+    [11, recognizedSourceV11Fingerprints],
+    [12, recognizedSourceV12Fingerprints],
+    [18, recognizedSourceV18Fingerprints],
+  ]);
+  return (
+    versions.get(source.schema_version)?.has(source.schema_fingerprint) ?? false
+  );
+}

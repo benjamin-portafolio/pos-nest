@@ -441,8 +441,11 @@ export class RecoveryValidationService {
             `r."${k}"=(s.row_data->>'${k}')::${RECOVERY_COLUMNS[table][k]}`,
         )
         .join(' AND ');
+      // Freshly populated tables can still have empty-table statistics here.
+      // Keep the lookup correlated so LIMIT 1 cannot cause a full scan of the
+      // materialized table for every staged row (notably reconstructed refs).
       const [mismatch] = await m.query(
-        `SELECT s.row_key FROM recovery_rows s LEFT JOIN "${table}" r ON ${join} WHERE s.recovery_id=$1 AND s.entity=$2 AND ${projection} IS DISTINCT FROM ${table === 'events' ? "s.row_data-'updated_at_server'" : table === 'product_variants' ? "s.row_data || jsonb_build_object('barcode_generated_at_ms',s.row_data->'barcode_generated_at_ms','barcode_source',coalesce(s.row_data->>'barcode_source',CASE WHEN s.row_data->>'barcode' IS NOT NULL THEN 'unknown' END))" : 's.row_data'} LIMIT 1`,
+        `SELECT s.row_key FROM recovery_rows s LEFT JOIN LATERAL (SELECT * FROM "${table}" r WHERE ${join} OFFSET 0) r ON true WHERE s.recovery_id=$1 AND s.entity=$2 AND ${projection} IS DISTINCT FROM ${table === 'events' ? "s.row_data-'updated_at_server'" : table === 'product_variants' ? "s.row_data || jsonb_build_object('barcode_generated_at_ms',s.row_data->'barcode_generated_at_ms','barcode_source',coalesce(s.row_data->>'barcode_source',CASE WHEN s.row_data->>'barcode' IS NOT NULL THEN 'unknown' END))" : 's.row_data'} LIMIT 1`,
         [manifest.recovery_id, table],
       );
       if (mismatch)

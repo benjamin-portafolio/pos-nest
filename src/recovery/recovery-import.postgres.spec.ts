@@ -1,3 +1,6 @@
+import { CreateBarcodeAllocation1796083200000 } from '../migrations/1796083200000-CreateBarcodeAllocation';
+import { AddBarcodeGenerationDate1796169600000 } from '../migrations/1796169600000-AddBarcodeGenerationDate';
+import { AddCompactBarcodes1796256000000 } from '../migrations/1796256000000-AddCompactBarcodes';
 import { CreateSupplierOrders1795046400000 } from '../migrations/1795046400000-CreateSupplierOrders';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { execFile, execFileSync } from 'node:child_process';
@@ -36,6 +39,7 @@ integration(
       manifest: any,
       chunks: Buffer[],
       digest: string;
+    let runtimeDirectory: string;
     const fixture = join(process.cwd(), 'test/fixtures/recovery_s3');
     const sourceManifest = JSON.parse(
       readFileSync(join(fixture, 'manifest.json'), 'utf8'),
@@ -62,6 +66,10 @@ integration(
           env: {
             ...process.env,
             POS_IGNORE_ENV_FILE: '1',
+            POS_BARCODE_FENCE_FILE: join(
+              runtimeDirectory,
+              'barcode-fence.json',
+            ),
             DATABASE_USER: 'recovery_s4_runtime',
             DATABASE_PASSWORD: 'isolated_fixture',
           },
@@ -204,20 +212,29 @@ integration(
         process.env.DATABASE_NAME !== 'pos_nest_test_recovery_s4'
       )
         throw new Error('Dedicated S4 cluster required');
+      runtimeDirectory = mkdtempSync('/tmp/pos-recovery-s4-runtime-');
       await connect();
       const [identity] = await db.query(
         "SELECT current_database() AS database,current_setting('data_directory') AS directory",
       );
       expect(identity).toEqual({
         database: 'pos_nest_test_recovery_s4',
-        directory: process.env.POS_RECOVERY_PG_DIRECTORY ?? '/tmp/pos-recovery-s4-pg',
+        directory:
+          process.env.POS_RECOVERY_PG_DIRECTORY ?? '/tmp/pos-recovery-s4-pg',
       });
       await db.query('DROP SCHEMA public CASCADE');
       await db.query('CREATE SCHEMA public');
       await db.query('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"');
       await db.synchronize();
-      await db.query('DROP TABLE supplier_receipt_items,supplier_receipts,supplier_order_items,supplier_orders');
-      await db.query('ALTER TABLE product_variants DROP COLUMN current_supplier_id, DROP COLUMN target_stock_atomic');
+      await db.query(
+        'DROP TABLE supplier_receipt_items,supplier_receipts,supplier_order_items,supplier_orders',
+      );
+      await db.query(
+        'ALTER TABLE product_variants DROP COLUMN current_supplier_id, DROP COLUMN target_stock_atomic',
+      );
+      await db.query(
+        'ALTER TABLE product_variants DROP COLUMN barcode_generated_at_ms',
+      );
       const q = db.createQueryRunner();
       await q.startTransaction();
       try {
@@ -225,6 +242,9 @@ integration(
         await new CreateRecoveryDataset1794182400000().up(q);
         await new CreateConnectionAttempts1794355200000().up(q);
         await new CreateSupplierOrders1795046400000().up(q);
+        await new CreateBarcodeAllocation1796083200000().up(q);
+        await new AddBarcodeGenerationDate1796169600000().up(q);
+        await new AddCompactBarcodes1796256000000().up(q);
         await q.commitTransaction();
       } catch (e) {
         await q.rollbackTransaction();
@@ -251,6 +271,8 @@ integration(
     afterAll(async () => {
       await stop();
       if (db?.isInitialized) await db.destroy();
+      if (runtimeDirectory)
+        rmSync(runtimeDirectory, { recursive: true, force: true });
     }, 30000);
     async function resetDestination() {
       await db.query(
@@ -265,6 +287,103 @@ integration(
       [state] = await db.query('SELECT * FROM server_state');
     }
     beforeEach(resetDestination);
+    async function preparePackage(directory: string) {
+      const candidate = JSON.parse(
+        readFileSync(join(directory, 'manifest.json'), 'utf8'),
+      );
+      const bytes = candidate.chunks.map((c: any) =>
+        readFileSync(join(directory, c.file)),
+      );
+      await prepare((m, cs) => {
+        Object.assign(m, candidate);
+        cs.splice(0, cs.length, ...bytes);
+      });
+    }
+    test('real Flutter v18 export validates and publishes with exact baseline', async () => {
+      await preparePackage(join(process.cwd(), 'test/fixtures/recovery_v18'));
+      await upload();
+      const v = (await validate()).body;
+      expect(v).toMatchObject({
+        state: 'ready_to_commit',
+        diagnostic: { valid: true },
+      });
+      const f = await finalize(v);
+      expect(f).toMatchObject({ status: 200, body: { state: 'completed' } });
+      expect(
+        (await db.query('SELECT count(*)::int AS n FROM suppliers'))[0].n,
+      ).toBe(1);
+      expect(
+        (await db.query('SELECT count(*)::int AS n FROM events'))[0].n,
+      ).toBe(1);
+      expect(
+        (await db.query('SELECT count(*)::int AS n FROM units'))[0].n,
+      ).toBe(5);
+      expect(f.body.receipt.baseline_high_watermark).toBe(
+        manifest.baseline_high_watermark,
+      );
+    });
+    test.each([
+      { schema_version: 18, schema_fingerprint: 'a'.repeat(64) },
+      {
+        schema_version: 17,
+        schema_fingerprint:
+          'b99cdadde4cd075ce7b9451d7ab66b23959c8c22b6c20deea9cb4cdef5f49738',
+      },
+    ])(
+      'unaccredited source fails validation without publishing: %j',
+      async (source) => {
+        await prepare((m) => {
+          Object.assign(m.source, source);
+        });
+        await upload();
+        const v = (await validate()).body;
+        expect(v).toMatchObject({
+          state: 'failed_validation',
+          diagnostic: {
+            valid: false,
+            error: { code: 'incompatible_source_schema' },
+          },
+        });
+        expect((await finalize(v)).status).toBe(409);
+        expect(
+          (await db.query('SELECT count(*)::int AS n FROM events'))[0].n,
+        ).toBe(0);
+        expect(
+          (await db.query('SELECT count(*)::int AS n FROM suppliers'))[0].n,
+        ).toBe(0);
+      },
+    );
+    const packageUnderTest = process.env.POS_RECOVERY_PACKAGE_UNDER_TEST;
+    (packageUnderTest ? test : test.skip)(
+      'operator package validates and publishes only in isolated PostgreSQL',
+      async () => {
+        await preparePackage(packageUnderTest!);
+        await upload();
+        const v = (await validate()).body;
+        expect(v).toMatchObject({
+          state: 'ready_to_commit',
+          diagnostic: { valid: true },
+        });
+        const f = await finalize(v);
+        expect(f).toMatchObject({ status: 200, body: { state: 'completed' } });
+        for (const entity of [
+          'events',
+          'products',
+          'product_variants',
+          'sales',
+          'sale_items',
+          'cash_movements',
+        ]) {
+          const expected = manifest.chunks
+            .filter((c: any) => c.entity === entity)
+            .reduce((n: number, c: any) => n + c.rows, 0);
+          expect(
+            (await db.query(`SELECT count(*)::int AS n FROM "${entity}"`))[0].n,
+          ).toBe(expected);
+        }
+      },
+      300000,
+    );
     test('complete authored commercial baseline validates and publishes atomically', async () => {
       const commercial = await authorCommercialRecoveryFixture(
         db,

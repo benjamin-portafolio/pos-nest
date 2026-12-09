@@ -171,3 +171,34 @@ explícitos y no se activa como efecto lateral de esta funcionalidad.
 PTY y un `.env` de fixture temporal: entrada oculta, confirmación incorrecta/correcta,
 acentos/espacios, lectura del hash con dotenv y verificación Argon2, revocación de la
 configuración antigua y Ctrl+C sin cambios. Nunca usa el `.env` real.
+
+## Compatibilidad del origen SQLite v18 (2026-12-09)
+
+El recuperador admite las firmas físicas acreditadas de SQLite v10, v11, v12 y
+v18. `recovery-source-schema.ts` conserva la pareja versión/huella; no acepta
+cualquier base por declarar `user_version=18`. Las huellas v18 se reproducen con
+`pos_flutter/test/data/local/recovery/recovery_source_schema_test.dart`, usando
+DDL histórico, `prepareAppDatabase` y creación Drift real en bases efímeras.
+La evidencia sintética y las rutas verificadas están en
+`test/fixtures/recovery_v18`. Se mantienen los contratos cerrados de filas,
+validaciones comerciales y publicación transaccional existentes.
+
+Una sesión que ya terminó en `failed_validation` devuelve su diagnóstico guardado:
+reiniciar NestJS no la revalida. Después de desplegar el código compatible,
+abortar explícitamente el intento desde el origen y preparar/autorizar uno nuevo.
+Conservar el paquete y el origen; no editar estados por SQL ni modificar su huella.
+La comparación de filas materializadas conserva búsquedas correlacionadas por
+PK: las estadísticas de tablas recién pobladas pueden seguir indicando que están
+vacías. Esto evita que el planificador recorra toda `event_refs` por cada fila al
+comprobar un paquete grande; se conserva la misma igualdad de columnas y rechazo
+de discrepancias. No requiere índices nuevos.
+
+Este cambio no requiere migraciones ni modifica la estructura SQLite/PostgreSQL.
+
+Verificación del 2026-12-09: build NestJS correcto, 96 pruebas unitarias de
+recuperación y 67 pruebas S4 de integración correctas. La prueba opcional del
+paquete real del operador también validó y publicó en el clúster temporal,
+contrastando los conteos de eventos, productos, variantes, ventas, líneas y
+movimientos de caja con el manifiesto. El paquete real no se incorporó al
+repositorio. Flutter reprodujo las firmas v18 y el paquete sintético; `dart analyze`
+terminó sin incidencias. No se desplegó en el destino ni se alteró su sesión activa.

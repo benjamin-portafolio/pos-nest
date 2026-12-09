@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isRecognizedRecoverySource } from './recovery-source-schema';
+
+const signatures = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'test/fixtures/recovery_v18/source-signatures.json'),
+    'utf8',
+  ),
+) as Record<string, string>;
+describe('accredited physical recovery source schema', () => {
+  test.each(Object.entries(signatures))(
+    'accepts v18 created by Flutter: %s',
+    (_, schema_fingerprint) => {
+      expect(
+        isRecognizedRecoverySource({ schema_version: 18, schema_fingerprint }),
+      ).toBe(true);
+    },
+  );
+  test.each([10, 11, 12, 13, 14, 15, 16, 17, 19])(
+    'rejects v18 fingerprints relabeled as v%i',
+    (schema_version) => {
+      expect(
+        isRecognizedRecoverySource({
+          schema_version,
+          schema_fingerprint: signatures.v18_fresh,
+        }),
+      ).toBe(false);
+    },
+  );
+  test('rejects an unaccredited v18 physical schema', () => {
+    expect(
+      isRecognizedRecoverySource({
+        schema_version: 18,
+        schema_fingerprint: 'a'.repeat(64),
+      }),
+    ).toBe(false);
+  });
+  test('retains accredited v10, v11 and v12 sources', () => {
+    for (const [schema_version, schema_fingerprint] of [
+      [10, 'c5a129e2d98ad16a28983fe6b97e2d3e5facbce09e474e8cccc39693fc021254'],
+      [11, '22b3497e2ff19dd0cc02e2dc928bb03d4a0ea755a0cb76ab18dffc3fc15a1c26'],
+      [12, '456519c74d37d0d18f1ce6fe8e920bad38819158d460d1d55b336366d6504250'],
+    ] as const)
+      expect(
+        isRecognizedRecoverySource({ schema_version, schema_fingerprint }),
+      ).toBe(true);
+  });
+});
