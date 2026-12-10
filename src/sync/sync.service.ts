@@ -1,5 +1,6 @@
 import { CustomerCardBatchIssuedPayload } from './payloads/customer-card-batch-issued.payload';
 import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
+import { LoyaltyPointsRedeemedPayload } from './payloads/loyalty-points-redeemed.payload';
 import { CustomerCardEventHandler } from './customer-card-event.handler';
 import { SupplierOrderLayoutEventHandler } from './supplier-order-layout-event.handler';
 import { SupplierOrderLayoutSavedPayload } from './payloads/supplier-order-layout-saved.payload';
@@ -177,7 +178,10 @@ export class SyncService {
               ...((await CustomerLoyaltyProjector.isInstalled(
                 this.dataSource.manager,
               ))
-                ? ['customer_loyalty_v1']
+                ? [
+                    'customer_loyalty_v1',
+                    LoyaltyPointsRedeemedPayload.capability,
+                  ]
                 : []),
             ]
           : []),

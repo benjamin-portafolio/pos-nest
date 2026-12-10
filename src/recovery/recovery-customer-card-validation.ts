@@ -1,4 +1,5 @@
 import { CustomerLoyaltyProjector } from '../sync/customer-loyalty.projector';
+import { LoyaltyPointsRedeemedPayload } from '../sync/payloads/loyalty-points-redeemed.payload';
 import { CustomerCardAssignedPayload } from '../sync/payloads/customer-card-assigned.payload';
 import { EntityManager } from 'typeorm';
 import { CustomerCardBatchIssuedPayload } from '../sync/payloads/customer-card-batch-issued.payload';
@@ -12,6 +13,49 @@ import {
 } from './recovery-business-validation';
 import { canonical } from './recovery-contract';
 export async function validateRecoveryCustomerCards(m: EntityManager) {
+  for await (const e of history(
+    m,
+    "event_type='loyalty_points_redeemed'",
+    [],
+  )) {
+    const p = LoyaltyPointsRedeemedPayload.fromJson(e.payload);
+    const [customer] = await m.query<Record<string, unknown>[]>(
+      'SELECT created_event_id FROM clientes WHERE cliente_id=$1',
+      [p.clienteId],
+    );
+    const [program] = await m.query<Record<string, unknown>[]>(
+      'SELECT event_type,payload FROM events WHERE event_id=$1',
+      [p.programEventId],
+    );
+    check(
+      e.aggregate_type === LoyaltyPointsRedeemedPayload.aggregateType &&
+        e.aggregate_id === p.clienteId &&
+        e.base_version === 1 &&
+        e.base_server_sequence == null &&
+        !p.dependencies.includes(String(e.event_id)) &&
+        customer?.created_event_id === p.clienteEventId &&
+        program?.event_type === LoyaltyProgramSavedPayload.eventType &&
+        LoyaltyProgramSavedPayload.same(
+          LoyaltyProgramSavedPayload.fromJson(program.payload).after,
+          p.program,
+        ),
+      'events',
+      String(e.event_id),
+      'redemption_history',
+    );
+    for (const id of p.dependencies) {
+      const [dep] = await m.query<{ sync_status: string }[]>(
+        'SELECT sync_status FROM events WHERE event_id=$1',
+        [id],
+      );
+      check(
+        dep?.sync_status === 'synced',
+        'events',
+        String(e.event_id),
+        'redemption_dependency',
+      );
+    }
+  }
   const assignments = await m.query<Record<string, unknown>[]>(
     'SELECT * FROM customer_card_assignments',
   );

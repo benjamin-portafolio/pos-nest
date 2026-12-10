@@ -1,4 +1,6 @@
 import { CustomerCardAssignmentEntity } from '../entities/customer-card-assignment.entity';
+import { LoyaltyPointsRedeemedPayload } from './payloads/loyalty-points-redeemed.payload';
+import { LoyaltyRedemptionLedger } from './loyalty-redemption-ledger';
 import { ClienteEntity } from '../entities/cliente.entity';
 import { CustomerCardAssignedPayload } from './payloads/customer-card-assigned.payload';
 import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
@@ -131,6 +133,7 @@ export class CustomerCardEventHandler {
   }
   supports(type: string): boolean {
     return [
+      LoyaltyPointsRedeemedPayload.eventType,
       CustomerCardAssignedPayload.eventType,
       CustomerCardBatchIssuedPayload.eventType,
       LoyaltyProgramSavedPayload.eventType,
@@ -173,6 +176,8 @@ export class CustomerCardEventHandler {
           );
     if (event.event_type === CustomerCardAssignedPayload.eventType)
       return this.assign(manager, event);
+    if (event.event_type === LoyaltyPointsRedeemedPayload.eventType)
+      return this.redeem(manager, event);
     if (event.event_type === LoyaltyProgramSavedPayload.eventType)
       return this.program(manager, event);
     let p: CustomerCardBatchIssuedPayload;
@@ -228,6 +233,79 @@ export class CustomerCardEventHandler {
         lastServerSequence: saved.serverSequence,
       })),
     );
+    await this.saveRef(manager, saved);
+    return this.result(saved, 'accepted');
+  }
+  private async redeem(
+    manager: EntityManager,
+    event: PushEventDto,
+  ): Promise<PushEventResultDto> {
+    if (!(await CustomerLoyaltyProjector.isInstalled(manager)))
+      return this.rejected(
+        event.event_id,
+        'Instala la migración de asignaciones y puntos.',
+      );
+    let p: LoyaltyPointsRedeemedPayload;
+    try {
+      p = LoyaltyPointsRedeemedPayload.fromJson(event.payload);
+      if (
+        event.aggregate_type !== LoyaltyPointsRedeemedPayload.aggregateType ||
+        event.aggregate_id !== p.clienteId ||
+        event.base_version !== 1 ||
+        event.base_server_sequence != null ||
+        p.dependencies.includes(event.event_id)
+      )
+        throw new Error('Sobre de canje inválido.');
+    } catch (error) {
+      return this.rejected(event.event_id, (error as Error).message);
+    }
+    event = { ...event, payload: p.toJson() };
+    const customer = await manager.findOneBy(ClienteEntity, {
+      id: p.clienteId,
+    });
+    const current = await manager.findOneBy(LoyaltyProgramEntity, {
+      id: LoyaltyProgramSavedPayload.programId,
+    });
+    const deps = await Promise.all(
+      p.dependencies.map((eventId) =>
+        manager.findOneBy(EventEntity, { eventId }),
+      ),
+    );
+    const programEvent = deps.find((e) => e?.eventId === p.programEventId);
+    if (
+      !customer?.active ||
+      customer.createdEventId !== p.clienteEventId ||
+      !current?.active ||
+      current.lastEventId !== p.programEventId ||
+      !programEvent ||
+      programEvent.eventType !== LoyaltyProgramSavedPayload.eventType ||
+      !LoyaltyProgramSavedPayload.same(
+        LoyaltyProgramSavedPayload.fromJson(programEvent.payload).after,
+        p.program,
+      ) ||
+      deps.some((e) => e?.syncStatus !== EventSyncStatus.SYNCED)
+    ) {
+      return this.saveConflict(
+        manager,
+        event,
+        current?.lastEventId ?? null,
+        'El cliente, el programa o los antecedentes del canje cambiaron. Revisa el beneficio antes de canjear.',
+      );
+    }
+    // SyncService holds customer_loyalty_v1 across validation and commit, also
+    // shared by sales, credit payments and returns: concurrent spends serialize.
+    const available = await LoyaltyRedemptionLedger.available(
+      manager,
+      p.clienteId,
+    );
+    if (available < p.pointsAtoms)
+      return this.saveConflict(
+        manager,
+        event,
+        null,
+        'Los puntos disponibles no alcanzan para el canje. Puede existir otro canje o una devolución.',
+      );
+    const saved = await this.saveEvent(manager, event, EventSyncStatus.SYNCED);
     await this.saveRef(manager, saved);
     return this.result(saved, 'accepted');
   }
@@ -373,9 +451,8 @@ export class CustomerCardEventHandler {
     manager: EntityManager,
     event: PushEventDto,
     winner: string | null,
+    reason = 'Programa, intención o código ocupado: conserva la evidencia y revisa el conflicto.',
   ): Promise<PushEventResultDto> {
-    const reason =
-      'Programa, intención o código ocupado: conserva la evidencia y revisa el conflicto.';
     const saved = await this.saveEvent(
       manager,
       event,
@@ -435,6 +512,17 @@ export class CustomerCardEventHandler {
         relationship: 'affects',
       },
     ];
+    if (event.eventType === LoyaltyPointsRedeemedPayload.eventType) {
+      const p = LoyaltyPointsRedeemedPayload.fromJson(event.payload);
+      refs.push(
+        { refType: 'cliente', refId: p.clienteId, relationship: 'uses' },
+        {
+          refType: LoyaltyProgramSavedPayload.aggregateType,
+          refId: LoyaltyProgramSavedPayload.programId,
+          relationship: 'uses',
+        },
+      );
+    }
     if (event.eventType === CustomerCardAssignedPayload.eventType) {
       const p = CustomerCardAssignedPayload.fromJson(event.payload);
       refs.push(

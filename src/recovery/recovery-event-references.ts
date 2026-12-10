@@ -1,4 +1,6 @@
 import { CustomerCardAssignedPayload } from '../sync/payloads/customer-card-assigned.payload';
+import { LoyaltyPointsRedeemedPayload } from '../sync/payloads/loyalty-points-redeemed.payload';
+import { LoyaltyProgramSavedPayload } from '../sync/payloads/loyalty-program-saved.payload';
 import { CustomerCardBatchIssuedPayload } from '../sync/payloads/customer-card-batch-issued.payload';
 import { SupplierOrderLayoutSavedPayload } from '../sync/payloads/supplier-order-layout-saved.payload';
 import { CajaCompartidaActualizadaPayload } from '../sync/payloads/caja-compartida-actualizada.payload';
@@ -54,6 +56,17 @@ export function recoveryEventReferences(
     refs.push(
       { ref_type: 'customer_card', ref_id: p.cardId, relationship: 'uses' },
       { ref_type: 'cliente', ref_id: p.clienteId, relationship: 'uses' },
+    );
+  }
+  if (e.event_type === LoyaltyPointsRedeemedPayload.eventType) {
+    const p = LoyaltyPointsRedeemedPayload.fromJson(e.payload);
+    refs.push(
+      { ref_type: 'cliente', ref_id: p.clienteId, relationship: 'uses' },
+      {
+        ref_type: LoyaltyProgramSavedPayload.aggregateType,
+        ref_id: LoyaltyProgramSavedPayload.programId,
+        relationship: 'uses',
+      },
     );
   }
   if (e.event_type === CustomerCardBatchIssuedPayload.eventType) {
