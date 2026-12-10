@@ -1,3 +1,4 @@
+import { AddShortCustomerCardCodes1796774400000 } from '../migrations/1796774400000-AddShortCustomerCardCodes';
 import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
 import { CreateCustomerLoyalty1796688000000 } from '../migrations/1796688000000-CreateCustomerLoyalty';
 import { EventsGateway } from '../events/events.gateway';
@@ -164,6 +165,51 @@ integration('Tarjetas y programa: PostgreSQL efímero', () => {
       await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
       await admin.destroy();
     }
+  });
+  test('códigos cortos: migración preserva historia, rollback, capacidad y unicidad', async () => {
+    const capability = CustomerCardBatchIssuedPayload.shortCodeCapability;
+    expect((await service.health()).capabilities).not.toContain(capability);
+    const old = batch(1);
+    expect((await push(old)).status).toBe('accepted');
+    const [before] = await db.query<Record<string, unknown>[]>(
+      'SELECT * FROM customer_cards WHERE batch_id=$1',
+      [old.aggregate_id],
+    );
+    await expect(
+      db.transaction(async (m) => {
+        await new AddShortCustomerCardCodes1796774400000().up(m.queryRunner!);
+        expect(await handler.hasShortCodeSchema(m)).toBe(true);
+        throw new Error('rollback-short-cards');
+      }),
+    ).rejects.toThrow('rollback-short-cards');
+    expect(await handler.hasShortCodeSchema(db.manager)).toBe(false);
+    await db.transaction((m) =>
+      new AddShortCustomerCardCodes1796774400000().up(m.queryRunner!),
+    );
+    expect((await service.health()).capabilities).toContain(capability);
+    expect(
+      (
+        await db.query<Record<string, unknown>[]>(
+          'SELECT * FROM customer_cards WHERE batch_id=$1',
+          [old.aggregate_id],
+        )
+      )[0],
+    ).toEqual(before);
+    const short = batch(1, 'TC123456789012');
+    expect((await push(short)).status).toBe('accepted');
+    expect((await push(short)).status).toBe('duplicate');
+    expect((await push(batch(1, 'TC123456789012'))).status).toBe('conflict');
+    for (const code of ['TC12345678901', 'TC1234567890123', 'TCABCDEFGHIJKL']) {
+      expect((await push(batch(1, code))).status).toBe('rejected');
+    }
+    await expect(
+      db.transaction((m) =>
+        m.query("UPDATE customer_cards SET code='TC123' WHERE batch_id=$1", [
+          short.aggregate_id,
+        ]),
+      ),
+    ).rejects.toThrow();
+    await validateRecoveryCustomerCards(db.manager);
   });
   test('E2 capacidad física y pérdida de columna no se anuncian como instaladas', async () => {
     expect((await service.health()).capabilities).toContain(

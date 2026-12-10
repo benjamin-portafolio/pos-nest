@@ -1,3 +1,4 @@
+import { AddShortCustomerCardCodes1796774400000 } from '../../src/migrations/1796774400000-AddShortCustomerCardCodes';
 import { ProductoEventHandler } from '../../src/sync/producto-event.handler';
 import { ClienteEventHandler } from '../../src/sync/cliente-event.handler';
 import { VentaEventHandler } from '../../src/sync/venta-event.handler';
@@ -47,6 +48,7 @@ async function main() {
     );
     await new CreateCustomerCards1796601600000().up(m.queryRunner!);
     await new CreateCustomerLoyalty1796688000000().up(m.queryRunner!);
+    await new AddShortCustomerCardCodes1796774400000().up(m.queryRunner!);
   });
   if (process.env.CUSTOMER_CARDS_ER_SQL) {
     const sql = readFileSync(
@@ -55,7 +57,7 @@ async function main() {
     ).replaceAll("'public'", `'${schema}'`);
     const [row] = await db.query<{ schema: Record<string, unknown> }[]>(sql);
     row.schema.source =
-      'PostgreSQL efímero; migraciones E1 y CreateCustomerLoyalty1796688000000 aplicadas solo al ensayo; 2026-12-08';
+      'PostgreSQL efímero; migraciones E1, E2 y AddShortCustomerCardCodes1796774400000 aplicadas solo al ensayo; 2026-12-09';
     writeFileSync(
       '/tmp/pos-cards-e1/postgresql-ensayo.json',
       JSON.stringify(row.schema, null, 2) + '\n',

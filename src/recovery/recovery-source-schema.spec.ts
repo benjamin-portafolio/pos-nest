@@ -47,3 +47,31 @@ describe('accredited physical recovery source schema', () => {
       ).toBe(true);
   });
 });
+
+const signaturesV19 = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'test/fixtures/recovery_v19/source-signatures.json'),
+    'utf8',
+  ),
+) as Record<string, string>;
+describe('recovery v19 con códigos cortos', () => {
+  test.each(Object.entries(signaturesV19))(
+    'acepta Flutter %s y rechaza versión falsa',
+    (_, schema_fingerprint) => {
+      expect(
+        isRecognizedRecoverySource({ schema_version: 19, schema_fingerprint }),
+      ).toBe(true);
+      expect(
+        isRecognizedRecoverySource({ schema_version: 18, schema_fingerprint }),
+      ).toBe(false);
+    },
+  );
+  test('rechaza huella v19 desconocida', () => {
+    expect(
+      isRecognizedRecoverySource({
+        schema_version: 19,
+        schema_fingerprint: 'a'.repeat(64),
+      }),
+    ).toBe(false);
+  });
+});

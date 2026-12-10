@@ -114,6 +114,21 @@ export class CustomerCardEventHandler {
       )
     );
   }
+  /** No anunciar códigos cortos sobre una instalación con el CHECK anterior. */
+  async hasShortCodeSchema(manager: EntityManager): Promise<boolean> {
+    const rows = await manager.query<{ definition: string }[]>(
+      `SELECT pg_get_constraintdef(x.oid) definition FROM pg_constraint x
+       JOIN pg_class c ON c.oid=x.conrelid
+       JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname=current_schema() AND c.relname='customer_cards'
+         AND x.conname='ck_customer_card_code' AND x.contype='c' AND x.convalidated`,
+    );
+    return (
+      rows.length === 1 &&
+      rows[0].definition ===
+        "CHECK ((code ~ '^TC([0-9]{12}|[0-9]{24})$'::text))"
+    );
+  }
   supports(type: string): boolean {
     return [
       CustomerCardAssignedPayload.eventType,

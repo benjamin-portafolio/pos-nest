@@ -15,7 +15,7 @@ import { CustomerCardBatchEntity } from './customer-card-batch.entity';
 @ForeignKey(() => CustomerCardBatchEntity, ['batchId'], ['id'], {
   onDelete: 'RESTRICT',
 })
-@Check('ck_customer_card_code', "code ~ '^TC[0-9]{24}$'")
+@Check('ck_customer_card_code', "code ~ '^TC([0-9]{12}|[0-9]{24})$'")
 @Check('ck_customer_card_position', 'position BETWEEN 0 AND 199')
 @Check('ck_customer_card_version', 'version = 1')
 export class CustomerCardEntity extends SyncProjectionEntity {
@@ -28,7 +28,8 @@ export class CustomerCardEntity extends SyncProjectionEntity {
   batchId: string;
   @Column({
     type: 'text',
-    comment: 'Código TC y 24 dígitos aleatorios, independiente de productos.',
+    comment:
+      'Código TC y 12 dígitos aleatorios (24 en tarjetas anteriores), independiente de productos.',
   })
   code: string;
   @Column({ type: 'integer', comment: 'Posición estable base cero.' })

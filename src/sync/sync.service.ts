@@ -1,3 +1,4 @@
+import { CustomerCardBatchIssuedPayload } from './payloads/customer-card-batch-issued.payload';
 import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
 import { CustomerCardEventHandler } from './customer-card-event.handler';
 import { SupplierOrderLayoutEventHandler } from './supplier-order-layout-event.handler';
@@ -168,6 +169,11 @@ export class SyncService {
         ))
           ? [
               'customer_cards_v1',
+              ...((await this.customerCardEventHandler.hasShortCodeSchema(
+                this.dataSource.manager,
+              ))
+                ? [CustomerCardBatchIssuedPayload.shortCodeCapability]
+                : []),
               ...((await CustomerLoyaltyProjector.isInstalled(
                 this.dataSource.manager,
               ))

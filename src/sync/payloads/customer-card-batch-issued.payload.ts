@@ -11,6 +11,7 @@ export class CustomerCardBatchIssuedPayload {
   static readonly aggregateType = 'customer_card_batch';
   static readonly eventType = 'customer_card_batch_issued';
   static readonly capability = 'customer_cards_v1';
+  static readonly shortCodeCapability = 'customer_card_short_codes_v1';
   private constructor(
     readonly intentId: string,
     readonly occurredAtMs: number,
@@ -42,7 +43,7 @@ export class CustomerCardBatchIssuedPayload {
         id = SupplierJson.uuid(c.id, 'card.id');
       if (
         typeof c.code !== 'string' ||
-        !/^TC[0-9]{24}$/.test(c.code) ||
+        !/^TC(?:[0-9]{12}|[0-9]{24})$/.test(c.code) ||
         c.position !== i ||
         ids.has(id) ||
         codes.has(c.code)
