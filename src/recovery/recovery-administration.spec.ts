@@ -433,10 +433,25 @@ describe('desktop recovery administration HTTP boundary', () => {
       ).toBe(false);
     }
   });
-  it('rejects enrollment before publication, during recovery, or against stale state', async () => {
+  it('enables enrollment on an ordinary active server without a recovered dataset', async () => {
+    Object.assign(state, {
+      mode: 'active',
+      dataset_id: null,
+      active_recovery_id: null,
+    });
+    await request(httpServer)
+      .post('/recovery-admin/actions')
+      .set(headers())
+      .send(action('enrollment-enable'))
+      .expect(200);
+    expect(mutations()).toContainEqual([
+      'UPDATE server_state SET automatic_enrollment=$1 WHERE singleton',
+      [true],
+    ]);
+  });
+  it('rejects enrollment while empty, recovering, or against stale state', async () => {
     for (const change of [
       { mode: 'empty', dataset_id: null },
-      { mode: 'active', dataset_id: null },
       { mode: 'recovering', dataset_id: id },
       { mode: 'active', dataset_id: id, active_recovery_id: id },
     ]) {

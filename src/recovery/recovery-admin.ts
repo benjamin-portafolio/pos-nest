@@ -1,3 +1,4 @@
+import { AddCurrentBootstrap1796947200000 } from '../migrations/1796947200000-AddCurrentBootstrap';
 import { CreateConnectionAttempts1794355200000 } from '../migrations/1794355200000-CreateConnectionAttempts';
 import { isUuid } from './recovery-contract';
 import { BaselineBootstrapService } from './baseline-bootstrap.service';
@@ -45,6 +46,7 @@ async function main() {
       CreateRecoveryProtocol1794096000000,
       CreateRecoveryDataset1794182400000,
       CreateConnectionAttempts1794355200000,
+      AddCurrentBootstrap1796947200000,
     ],
   }).initialize();
   try {

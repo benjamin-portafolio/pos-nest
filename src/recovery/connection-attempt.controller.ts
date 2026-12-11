@@ -6,11 +6,15 @@ import {
   HttpCode,
   Post,
 } from '@nestjs/common';
+import { CurrentBootstrapService } from './current-bootstrap.service';
 import { ConnectionAttemptService } from './connection-attempt.service';
 
 @Controller()
 export class ConnectionAttemptController {
-  constructor(private readonly attempts: ConnectionAttemptService) {}
+  constructor(
+    private readonly attempts: ConnectionAttemptService,
+    private readonly current: CurrentBootstrapService,
+  ) {}
 
   @Post('recovery/connection-request')
   @HttpCode(200)
@@ -29,6 +33,16 @@ export class ConnectionAttemptController {
   @Header('Cache-Control', 'no-store')
   bootstrap(@Headers() h: Record<string, string>) {
     return this.attempts.bootstrap(
+      h['x-pos-server'],
+      h['x-pos-generation'],
+      h.authorization?.replace(/^Bearer /, ''),
+    );
+  }
+  @Post('sync/bootstrap/current')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  currentSnapshot(@Headers() h: Record<string, string>) {
+    return this.current.request(
       h['x-pos-server'],
       h['x-pos-generation'],
       h.authorization?.replace(/^Bearer /, ''),

@@ -57,8 +57,7 @@ export class BaselineBootstrapService {
       if (a.server !== s.server_instance_id || a.generation !== s.generation_id)
         recoveryError(409, 'generation_mismatch');
       if (s.mode === 'recovering') recoveryError(423, 'server_recovering');
-      if (s.mode !== 'active' || !s.dataset_id)
-        recoveryError(409, 'bootstrap_unavailable');
+      if (s.mode !== 'active') recoveryError(409, 'bootstrap_unavailable');
       if (!a.token || !/^[0-9a-f]{64}$/.test(a.token))
         recoveryError(401, 'enrollment_required');
       const [g] = await m.query(
@@ -68,21 +67,27 @@ export class BaselineBootstrapService {
       if (
         !g ||
         g.revoked ||
-        (g.issuer === 'connection-automatic' &&
+        (['connection-automatic', 'connection-current'].includes(g.issuer) &&
           g.recipient === 'empty-installation' &&
           !s.automatic_enrollment) ||
         new Date(g.expires_at).getTime() <= Date.now() ||
         g.server_instance_id !== s.server_instance_id ||
-        g.generation_id !== s.generation_id ||
-        g.dataset_id !== s.dataset_id
+        g.generation_id !== s.generation_id
       )
         recoveryError(403, 'invalid_enrollment');
       const [d] = await m.query(
         'SELECT * FROM recovery_datasets WHERE dataset_id=$1',
-        [s.dataset_id],
+        [g.dataset_id],
       );
       if (!d || sha256(d.manifest_bytes) !== d.digest)
         recoveryError(422, 'bootstrap_integrity');
+      if (
+        d.dataset_id !== s.dataset_id &&
+        (d.recovery_id !== null ||
+          d.source_dataset_id !== s.dataset_id ||
+          d.generation_id !== s.generation_id)
+      )
+        recoveryError(403, 'invalid_enrollment');
       return fn(m, s, g, d);
     });
   }
@@ -129,6 +134,9 @@ export class BaselineBootstrapService {
       )
         recoveryError(409, 'bootstrap_digest_mismatch');
       // Stable response after a lost reply without storing the plaintext secret.
+      const watermark = String(
+        JSON.parse(d.manifest_bytes.toString('utf8')).baseline_high_watermark,
+      );
       const token = sha256('pos.sync.binding/1/' + a.token);
       let device = g.device_id;
       if (!device) {
@@ -154,7 +162,7 @@ export class BaselineBootstrapService {
             d.dataset_id,
             device,
             d.digest,
-            s.baseline_high_watermark,
+            watermark,
           ],
         );
         await m.query(
@@ -184,7 +192,7 @@ export class BaselineBootstrapService {
         server_instance_id: s.server_instance_id,
         generation_id: s.generation_id,
         dataset_id: d.dataset_id,
-        baseline_high_watermark: String(s.baseline_high_watermark),
+        baseline_high_watermark: watermark,
         expires_at: binding.expires_at,
       };
     });

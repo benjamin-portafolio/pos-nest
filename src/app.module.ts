@@ -1,3 +1,5 @@
+import { AddCurrentBootstrap1796947200000 } from './migrations/1796947200000-AddCurrentBootstrap';
+import { CurrentBootstrapService } from './recovery/current-bootstrap.service';
 import { AddShortCustomerCardCodes1796774400000 } from './migrations/1796774400000-AddShortCustomerCardCodes';
 import { CustomerCardAssignmentEntity } from './entities/customer-card-assignment.entity';
 import { LoyaltyMovementEntity } from './entities/loyalty-movement.entity';
@@ -131,6 +133,7 @@ import { FinancialReportController } from './reports/financial-report.controller
         synchronize: false,
         // Registro para ejecución explícita; nunca ejecutar migraciones al arrancar.
         migrations: [
+          AddCurrentBootstrap1796947200000,
           AddShortCustomerCardCodes1796774400000,
           AddCompactBarcodes1796256000000,
           AddBarcodeGenerationDate1796169600000,
@@ -223,6 +226,7 @@ import { FinancialReportController } from './reports/financial-report.controller
     RecoverySessionService,
     RecoveryStagingService,
     BaselineBootstrapService,
+    CurrentBootstrapService,
     RecoveryValidationService,
     RecoveryPublicationService,
     RecoveryAuthorizationService,

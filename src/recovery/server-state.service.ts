@@ -16,7 +16,11 @@ export class ServerStateService {
     const [s] = await this.db.query(
       'SELECT * FROM server_state WHERE singleton',
     );
+    const [snapshot] = await this.db.query(
+      `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='recovery_datasets' AND column_name='source_dataset_id') AS available`,
+    );
     return {
+      current_snapshot_available: snapshot.available && s.mode === 'active',
       server_instance_id: s.server_instance_id,
       generation_id: s.generation_id,
       server_mode: s.mode,
@@ -58,8 +62,7 @@ export class ServerStateService {
       if (s.server_instance_id !== a.server || s.generation_id !== a.generation)
         recoveryError(409, 'generation_mismatch');
       if (s.mode === 'recovering') recoveryError(423, 'server_recovering');
-      if (s.mode !== 'active' || !s.dataset_id)
-        recoveryError(409, 'bootstrap_required');
+      if (s.mode !== 'active') recoveryError(409, 'bootstrap_required');
       if (!a.token || !/^[0-9a-f]{64}$/.test(a.token))
         recoveryError(401, 'binding_required');
       const [b] = await m.query(
@@ -72,11 +75,30 @@ export class ServerStateService {
         new Date(b.expires_at).getTime() <= Date.now() ||
         b.server_instance_id !== s.server_instance_id ||
         b.generation_id !== s.generation_id ||
-        b.dataset_id !== s.dataset_id ||
-        b.device_id !== a.device ||
-        String(b.baseline_high_watermark) !== String(s.baseline_high_watermark)
+        b.device_id !== a.device
       )
         recoveryError(403, 'invalid_binding');
+      if (b.dataset_id === s.dataset_id) {
+        if (
+          String(b.baseline_high_watermark) !==
+          String(s.baseline_high_watermark)
+        )
+          recoveryError(403, 'invalid_binding');
+      } else {
+        const [d] = await m.query(
+          'SELECT recovery_id,source_dataset_id,generation_id,digest FROM recovery_datasets WHERE dataset_id=$1',
+          [b.dataset_id],
+        );
+        if (
+          !d ||
+          d.recovery_id !== null ||
+          d.source_dataset_id !== s.dataset_id ||
+          d.generation_id !== s.generation_id ||
+          d.digest !== b.bootstrap_digest ||
+          BigInt(b.baseline_high_watermark) < BigInt(s.baseline_high_watermark)
+        )
+          recoveryError(403, 'invalid_binding');
+      }
       return fn(s, b, m);
     });
   }

@@ -161,10 +161,7 @@ export class RecoveryAdministrationService {
       ) {
         if (s.active_recovery_id || s.mode === 'recovering')
           recoveryError(409, 'active_recovery');
-        if (
-          b.action === 'enrollment-enable' &&
-          (s.mode !== 'active' || !s.dataset_id)
-        )
+        if (b.action === 'enrollment-enable' && s.mode !== 'active')
           recoveryError(409, 'bootstrap_unavailable');
         await m.query(
           'UPDATE server_state SET automatic_enrollment=$1 WHERE singleton',
