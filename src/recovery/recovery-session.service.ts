@@ -1,3 +1,4 @@
+import { RecoveryOperationProgress } from './recovery-operation-progress';
 import { RECOVERY_VALIDATED_TABLES } from './recovery-logical-schema';
 import { RecoveryStagingService } from './recovery-staging.service';
 import { RecoveryPublicationService } from './recovery-publication.service';
@@ -25,6 +26,7 @@ export interface RecoveryAccess {
 }
 @Injectable()
 export class RecoverySessionService {
+  private readonly operations = new RecoveryOperationProgress();
   constructor(
     private readonly db: DataSource,
     private readonly auth: RecoveryAuthorizationService,
@@ -39,19 +41,27 @@ export class RecoverySessionService {
     write: boolean,
     fn: (m: EntityManager, s: any, g: any) => Promise<T>,
   ): Promise<T> {
-    return this.db.transaction(async (m) => {
-      const [s] = await m.query(
-        `SELECT * FROM server_state WHERE singleton FOR ${write ? 'UPDATE' : 'SHARE'}`,
-      );
-      if (!s) recoveryError(412, 'incompatible_schema');
-      if (a.protocol !== '1') recoveryError(412, 'incompatible_contract');
-      if (a.server !== s.server_instance_id || a.generation !== s.generation_id)
-        recoveryError(409, 'generation_mismatch');
-      const g = await this.auth.authorize(m, s, a.token, op, id);
-      if (g.generation_id !== s.generation_id)
-        recoveryError(409, 'generation_mismatch');
-      return fn(m, s, g);
-    });
+    const snapshot = op === 'progress';
+    return this.db.transaction(
+      snapshot ? 'REPEATABLE READ' : 'READ COMMITTED',
+      async (m) => {
+        if (snapshot) await m.query('SET TRANSACTION READ ONLY');
+        const [s] = await m.query(
+          `SELECT * FROM server_state WHERE singleton${snapshot ? '' : ` FOR ${write ? 'UPDATE' : 'SHARE'}`}`,
+        );
+        if (!s) recoveryError(412, 'incompatible_schema');
+        if (a.protocol !== '1') recoveryError(412, 'incompatible_contract');
+        if (
+          a.server !== s.server_instance_id ||
+          a.generation !== s.generation_id
+        )
+          recoveryError(409, 'generation_mismatch');
+        const g = await this.auth.authorize(m, s, a.token, op, id, !snapshot);
+        if (g.generation_id !== s.generation_id)
+          recoveryError(409, 'generation_mismatch');
+        return fn(m, s, g);
+      },
+    );
   }
   private response(s: any, session?: any) {
     return {
@@ -137,9 +147,9 @@ export class RecoverySessionService {
       return this.response(s, session);
     });
   }
-  private async session(m: EntityManager, id: string) {
+  private async session(m: EntityManager, id: string, lock = true) {
     const [v] = await m.query(
-      'SELECT * FROM recovery_sessions WHERE recovery_id=$1 FOR UPDATE',
+      `SELECT * FROM recovery_sessions WHERE recovery_id=$1${lock ? ' FOR UPDATE' : ''}`,
       [id],
     );
     if (!v) recoveryError(404, 'recovery_not_found');
@@ -204,7 +214,7 @@ export class RecoverySessionService {
     )
       recoveryError(400, 'invalid_offset');
     return this.access(a, 'progress', id, false, async (m, s) => {
-      const v = await this.session(m, id),
+      const v = await this.session(m, id, false),
         manifest = parseManifest(v.manifest_bytes);
       const received = await m.query(
         'SELECT chunk_index,digest,octet_length(content) AS bytes FROM recovery_chunks WHERE recovery_id=$1 AND chunk_index >= $2 AND chunk_index < $3 ORDER BY chunk_index',
@@ -219,6 +229,8 @@ export class RecoverySessionService {
         manifest_digest: v.manifest_digest,
         diagnostic: v.diagnostic,
         receipt: v.receipt,
+        validation_digest: v.validation_digest,
+        operation: this.operations.snapshot(id),
         received,
         missing: page
           .filter((c) => !received.some((r) => r.chunk_index === c.index))
@@ -279,183 +291,217 @@ export class RecoverySessionService {
     request: RecoveryValidationRequest,
   ) {
     this.operationRequest(request, 'manifest_digest');
-    const prior = await this.access(a, 'validate', id, true, async (m, s) => {
-      const v = await this.session(m, id);
+    // Authenticate a nonlocking snapshot before publishing advisory telemetry.
+    // The write transaction below repeats all authority and revision checks.
+    await this.access(a, 'progress', id, false, async (m, _s, grant) => {
+      if (!grant.operations.includes('validate'))
+        recoveryError(403, 'recovery_forbidden');
+      const v = await this.session(m, id, false);
       if (request.manifest_digest !== v.manifest_digest)
         recoveryError(409, 'digest_reuse');
-      if (
-        ['ready_to_commit', 'failed_validation', 'completed'].includes(v.state)
-      )
-        return {
-          ...this.response(s, v),
-          diagnostic: v.diagnostic,
-          validation_digest: v.validation_digest,
-        };
-      if (
-        s.active_recovery_id !== id ||
-        !['receiving', 'validating'].includes(v.state)
-      )
-        recoveryError(409, 'state_changed');
-      if (v.state === 'receiving') {
-        if (request.expected_revision !== v.revision)
-          recoveryError(409, 'state_changed');
-        await m.query(
-          "UPDATE recovery_sessions SET state='validating',revision=revision+1,updated_at=now() WHERE recovery_id=$1",
-          [id],
-        );
-        await this.audit(m, id, 'validating', {
-          manifest_digest: v.manifest_digest,
-        });
-      }
-      return null;
     });
-    if (prior) return prior;
-    return this.access(a, 'validate', id, true, async (m, s) => {
-      const v = await this.session(m, id);
-      if (
-        ['ready_to_commit', 'failed_validation', 'completed'].includes(v.state)
-      )
+    return this.operations.run(id, 'validate', async (report) => {
+      const prior = await this.access(a, 'validate', id, true, async (m, s) => {
+        const v = await this.session(m, id);
+        if (request.manifest_digest !== v.manifest_digest)
+          recoveryError(409, 'digest_reuse');
+        if (
+          ['ready_to_commit', 'failed_validation', 'completed'].includes(
+            v.state,
+          )
+        )
+          return {
+            ...this.response(s, v),
+            diagnostic: v.diagnostic,
+            validation_digest: v.validation_digest,
+          };
+        if (
+          s.active_recovery_id !== id ||
+          !['receiving', 'validating'].includes(v.state)
+        )
+          recoveryError(409, 'state_changed');
+        if (v.state === 'receiving') {
+          if (request.expected_revision !== v.revision)
+            recoveryError(409, 'state_changed');
+          await m.query(
+            "UPDATE recovery_sessions SET state='validating',revision=revision+1,updated_at=now() WHERE recovery_id=$1",
+            [id],
+          );
+          await this.audit(m, id, 'validating', {
+            manifest_digest: v.manifest_digest,
+          });
+        }
+        return null;
+      });
+      if (prior) return prior;
+      return this.access(a, 'validate', id, true, async (m, s) => {
+        const v = await this.session(m, id);
+        if (
+          ['ready_to_commit', 'failed_validation', 'completed'].includes(
+            v.state,
+          )
+        )
+          return {
+            ...this.response(s, v),
+            diagnostic: v.diagnostic,
+            validation_digest: v.validation_digest,
+          };
+        if (v.state !== 'validating' || s.active_recovery_id !== id)
+          recoveryError(409, 'state_changed');
+        await m.query('SAVEPOINT recovery_validation');
+        let diagnostic: any;
+        try {
+          report({ phase: 'checking_destination' });
+          const e = await this.eligibility.inspect(m, s);
+          if (e.reasons.some((r) => r !== 'active_recovery'))
+            recoveryError(409, 'destination_changed', e);
+          const { manifest, counts } = await this.staging.load(m, v, report);
+          const importedAt = new Date().toISOString();
+          const summary = await this.publication.materialize(
+            m,
+            id,
+            manifest,
+            importedAt,
+            report,
+          );
+          // Trial business never survives validation. Keep original typed rows only.
+          diagnostic = {
+            valid: true,
+            manifest_digest: v.manifest_digest,
+            counts,
+            summary,
+            validated_at: importedAt,
+            timestamp_origin: 'import',
+            coverage: manifest.coverage,
+          };
+        } catch (error) {
+          if (!error.getStatus && !/^(22|23)/.test(error.code ?? ''))
+            throw error;
+          diagnostic = {
+            valid: false,
+            error: error.getResponse?.() ?? {
+              code: 'business_constraint',
+              constraint: error.constraint ?? null,
+            },
+          };
+        }
+        report({ phase: 'finishing_validation' });
+        await m.query('ROLLBACK TO SAVEPOINT recovery_validation');
+        await m.query('RELEASE SAVEPOINT recovery_validation');
+        // Re-read/hash typed transport after rollback; no rows from a failed trial.
+        if (diagnostic.valid) await this.staging.load(m, v, report);
+        const digest = sha256(canonical(diagnostic));
+        await m.query(
+          'UPDATE recovery_sessions SET state=$2,diagnostic=$3,validation_digest=$4,revision=revision+1,updated_at=now() WHERE recovery_id=$1',
+          [
+            id,
+            diagnostic.valid ? 'ready_to_commit' : 'failed_validation',
+            diagnostic,
+            digest,
+          ],
+        );
+        await this.audit(
+          m,
+          id,
+          diagnostic.valid ? 'ready_to_commit' : 'failed_validation',
+          { validation_digest: digest },
+        );
         return {
-          ...this.response(s, v),
-          diagnostic: v.diagnostic,
-          validation_digest: v.validation_digest,
+          ...this.response(s, await this.session(m, id)),
+          diagnostic,
+          validation_digest: digest,
         };
-      if (v.state !== 'validating' || s.active_recovery_id !== id)
-        recoveryError(409, 'state_changed');
-      await m.query('SAVEPOINT recovery_validation');
-      let diagnostic: any;
-      try {
+      });
+    });
+  }
+  async finalize(
+    a: RecoveryAccess,
+    id: string,
+    request: RecoveryFinalizationRequest,
+  ) {
+    this.operationRequest(request, 'validation_digest');
+    // Authenticate a nonlocking snapshot before publishing advisory telemetry.
+    // The write transaction below repeats all authority and revision checks.
+    await this.access(a, 'progress', id, false, async (m, _s, grant) => {
+      if (!grant.operations.includes('finalize'))
+        recoveryError(403, 'recovery_forbidden');
+      const v = await this.session(m, id, false);
+      if (request.validation_digest !== v.validation_digest)
+        recoveryError(409, 'digest_reuse');
+    });
+    return this.operations.run(id, 'finalize', async (report) => {
+      return this.access(a, 'finalize', id, true, async (m, s) => {
+        const v = await this.session(m, id);
+        if (request.validation_digest !== v.validation_digest)
+          recoveryError(409, 'digest_reuse');
+        if (v.state === 'completed')
+          return { ...this.response(s, v), receipt: v.receipt };
+        if (
+          v.state !== 'ready_to_commit' ||
+          s.active_recovery_id !== id ||
+          v.revision !== request.expected_revision
+        )
+          recoveryError(409, 'state_changed');
+        if (
+          !v.diagnostic?.valid ||
+          sha256(canonical(v.diagnostic)) !== v.validation_digest
+        )
+          recoveryError(422, 'validation_integrity');
+        report({ phase: 'checking_destination' });
         const e = await this.eligibility.inspect(m, s);
         if (e.reasons.some((r) => r !== 'active_recovery'))
           recoveryError(409, 'destination_changed', e);
-        const { manifest, counts } = await this.staging.load(m, v);
+        const { manifest, counts } = await this.staging.load(m, v, report);
+        if (canonical(counts) !== canonical(v.diagnostic.counts))
+          recoveryError(422, 'validation_integrity');
         const importedAt = new Date().toISOString();
         const summary = await this.publication.materialize(
           m,
           id,
           manifest,
           importedAt,
+          report,
         );
-        // Trial business never survives validation. Keep original typed rows only.
-        diagnostic = {
-          valid: true,
-          manifest_digest: v.manifest_digest,
-          counts,
-          summary,
-          validated_at: importedAt,
-          timestamp_origin: 'import',
-          coverage: manifest.coverage,
-        };
-      } catch (error) {
-        if (!error.getStatus && !/^(22|23)/.test(error.code ?? '')) throw error;
-        diagnostic = {
-          valid: false,
-          error: error.getResponse?.() ?? {
-            code: 'business_constraint',
-            constraint: error.constraint ?? null,
-          },
-        };
-      }
-      await m.query('ROLLBACK TO SAVEPOINT recovery_validation');
-      await m.query('RELEASE SAVEPOINT recovery_validation');
-      // Re-read/hash typed transport after rollback; no rows from a failed trial.
-      if (diagnostic.valid) await this.staging.load(m, v);
-      const digest = sha256(canonical(diagnostic));
-      await m.query(
-        'UPDATE recovery_sessions SET state=$2,diagnostic=$3,validation_digest=$4,revision=revision+1,updated_at=now() WHERE recovery_id=$1',
-        [
+        if (canonical(summary) !== canonical(v.diagnostic.summary))
+          recoveryError(422, 'validation_integrity');
+        const artifact = await this.publication.dataset(
+          m,
           id,
-          diagnostic.valid ? 'ready_to_commit' : 'failed_validation',
-          diagnostic,
-          digest,
-        ],
-      );
-      await this.audit(
-        m,
-        id,
-        diagnostic.valid ? 'ready_to_commit' : 'failed_validation',
-        { validation_digest: digest },
-      );
-      return {
-        ...this.response(s, await this.session(m, id)),
-        diagnostic,
-        validation_digest: digest,
-      };
-    });
-  }
-  finalize(
-    a: RecoveryAccess,
-    id: string,
-    request: RecoveryFinalizationRequest,
-  ) {
-    this.operationRequest(request, 'validation_digest');
-    return this.access(a, 'finalize', id, true, async (m, s) => {
-      const v = await this.session(m, id);
-      if (request.validation_digest !== v.validation_digest)
-        recoveryError(409, 'digest_reuse');
-      if (v.state === 'completed')
-        return { ...this.response(s, v), receipt: v.receipt };
-      if (
-        v.state !== 'ready_to_commit' ||
-        s.active_recovery_id !== id ||
-        v.revision !== request.expected_revision
-      )
-        recoveryError(409, 'state_changed');
-      if (
-        !v.diagnostic?.valid ||
-        sha256(canonical(v.diagnostic)) !== v.validation_digest
-      )
-        recoveryError(422, 'validation_integrity');
-      const e = await this.eligibility.inspect(m, s);
-      if (e.reasons.some((r) => r !== 'active_recovery'))
-        recoveryError(409, 'destination_changed', e);
-      const { manifest, counts } = await this.staging.load(m, v);
-      if (canonical(counts) !== canonical(v.diagnostic.counts))
-        recoveryError(422, 'validation_integrity');
-      const importedAt = new Date().toISOString();
-      const summary = await this.publication.materialize(
-        m,
-        id,
-        manifest,
-        importedAt,
-      );
-      if (canonical(summary) !== canonical(v.diagnostic.summary))
-        recoveryError(422, 'validation_integrity');
-      const artifact = await this.publication.dataset(
-        m,
-        id,
-        manifest,
-        summary,
-        importedAt,
-      );
-      await this.publication.advanceSequence(
-        m,
-        manifest.baseline_high_watermark,
-      );
-      const receipt = {
-        protocol_version: 1,
-        recovery_id: id,
-        package_id: v.package_id,
-        server_instance_id: s.server_instance_id,
-        generation_id: s.generation_id,
-        dataset_id: artifact.dataset_id,
-        baseline_high_watermark: manifest.baseline_high_watermark,
-        bootstrap_digest: artifact.bootstrap_digest,
-        manifest_digest: v.manifest_digest,
-        validation_digest: v.validation_digest,
-        summary,
-        completed_at: new Date().toISOString(),
-      };
-      await m.query(
-        "UPDATE recovery_sessions SET state='completed',receipt=$2,revision=revision+1,updated_at=now() WHERE recovery_id=$1",
-        [id, receipt],
-      );
-      await m.query(
-        "UPDATE server_state SET mode='active',dataset_id=$1,baseline_high_watermark=$2,active_recovery_id=null,revision=revision+1 WHERE singleton",
-        [artifact.dataset_id, manifest.baseline_high_watermark],
-      );
-      await this.audit(m, id, 'completed', receipt);
-      return { ...this.response(s, await this.session(m, id)), receipt };
+          manifest,
+          summary,
+          importedAt,
+          report,
+        );
+        report({ phase: 'committing' });
+        await this.publication.advanceSequence(
+          m,
+          manifest.baseline_high_watermark,
+        );
+        const receipt = {
+          protocol_version: 1,
+          recovery_id: id,
+          package_id: v.package_id,
+          server_instance_id: s.server_instance_id,
+          generation_id: s.generation_id,
+          dataset_id: artifact.dataset_id,
+          baseline_high_watermark: manifest.baseline_high_watermark,
+          bootstrap_digest: artifact.bootstrap_digest,
+          manifest_digest: v.manifest_digest,
+          validation_digest: v.validation_digest,
+          summary,
+          completed_at: new Date().toISOString(),
+        };
+        await m.query(
+          "UPDATE recovery_sessions SET state='completed',receipt=$2,revision=revision+1,updated_at=now() WHERE recovery_id=$1",
+          [id, receipt],
+        );
+        await m.query(
+          "UPDATE server_state SET mode='active',dataset_id=$1,baseline_high_watermark=$2,active_recovery_id=null,revision=revision+1 WHERE singleton",
+          [artifact.dataset_id, manifest.baseline_high_watermark],
+        );
+        await this.audit(m, id, 'completed', receipt);
+        return { ...this.response(s, await this.session(m, id)), receipt };
+      });
     });
   }
   private operationRequest(request: any, digest: string) {

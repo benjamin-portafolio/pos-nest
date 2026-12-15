@@ -1,3 +1,4 @@
+import type { RecoveryProgressReporter } from './recovery-operation-progress';
 import { BARCODE_HISTORY_CLAIMS_SQL } from '../barcodes/barcode-history-claims';
 import { CustomerCreditProjector } from '../sync/customer-credit.projector';
 import { Injectable } from '@nestjs/common';
@@ -22,6 +23,7 @@ export class RecoveryPublicationService {
     id: string,
     manifest: any,
     importedAt: string,
+    report?: RecoveryProgressReporter,
   ) {
     // This mode change is uncommitted. Other writers/readers wait on the singleton,
     // and see recovering again on rollback. The SQL trigger is never disabled.
@@ -82,6 +84,12 @@ export class RecoveryPublicationService {
       [id],
     );
     for (const entity of order) {
+      report?.({
+        phase: 'materializing',
+        completed: order.indexOf(entity),
+        total: order.length,
+        unit: 'tables',
+      });
       const columns = Object.keys(RECOVERY_COLUMNS[entity]);
       const timestamps =
         entity === 'events'
@@ -121,6 +129,7 @@ export class RecoveryPublicationService {
       recoveryError(422, 'excessive_credit_reduction', {
         credit_id: badNet.id,
       });
+    report?.({ phase: 'rebuilding_credit' });
     let customerAfter = '';
     for (;;) {
       const customers = await m.query(
@@ -134,6 +143,7 @@ export class RecoveryPublicationService {
       }
     }
     // References form a deterministic set. Do not accept extra semantic refs.
+    report?.({ phase: 'checking_references' });
     let refAfter = '';
     for (;;) {
       const suppliedRefs = await m.query(
@@ -159,6 +169,16 @@ export class RecoveryPublicationService {
       `INSERT INTO event_refs SELECT r.* FROM recovery_rows s CROSS JOIN LATERAL jsonb_populate_record(NULL::event_refs,s.row_data) r WHERE s.recovery_id=$1 AND s.entity='event_refs'`,
       [id],
     );
+    let processed = 0;
+    const [eventCount] = await m.query(
+      "SELECT count(*)::int AS n FROM events WHERE sync_status='synced'",
+    );
+    report?.({
+      phase: 'rebuilding_references',
+      completed: 0,
+      total: eventCount.n,
+      unit: 'events',
+    });
     let cursor = '';
     for (;;) {
       const events = await m.query(
@@ -181,13 +201,24 @@ export class RecoveryPublicationService {
             [id, canonical([ref.event_ref_id]), ref],
           );
         }
+        processed++;
+        report?.({
+          phase: 'rebuilding_references',
+          completed: processed,
+          total: eventCount.n,
+          unit: 'events',
+        });
       }
     }
     // Ensure non-business extras cannot disappear during materialization.
-    const summary = await this.validation.check(m, {
-      ...manifest,
-      recovery_id: id,
-    });
+    const summary = await this.validation.check(
+      m,
+      {
+        ...manifest,
+        recovery_id: id,
+      },
+      report,
+    );
     return summary;
   }
   async dataset(
@@ -196,7 +227,9 @@ export class RecoveryPublicationService {
     manifest: any,
     summary: any,
     importedAt: string,
+    report?: RecoveryProgressReporter,
   ) {
+    report?.({ phase: 'building_bootstrap', completed: 0, unit: 'chunks' });
     const datasetId = randomUUID();
     // The artifact lives in PG and commits with the business. Streaming downloads
     // never paginate live projections, even when new operations arrive later.
@@ -233,6 +266,11 @@ export class RecoveryPublicationService {
         index,
         content,
       ]);
+      report?.({
+        phase: 'building_bootstrap',
+        completed: chunks.length,
+        unit: 'chunks',
+      });
       buffer = [];
       size = 0;
     };

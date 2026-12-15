@@ -1,3 +1,4 @@
+import type { RecoveryProgressReporter } from './recovery-operation-progress';
 import { isRecognizedRecoverySource } from './recovery-source-schema';
 import { RECOVERY_SIDECAR_COLUMNS } from './recovery-sidecar-schema';
 import { Injectable } from '@nestjs/common';
@@ -15,7 +16,11 @@ import { recoveryError } from './recovery-errors';
 /** Reads one transport chunk at a time; typed rows stay private and durable in PG. */
 @Injectable()
 export class RecoveryStagingService {
-  async load(m: EntityManager, session: any) {
+  async load(
+    m: EntityManager,
+    session: any,
+    report?: RecoveryProgressReporter,
+  ) {
     if (sha256(session.manifest_bytes) !== session.manifest_digest)
       recoveryError(422, 'manifest_integrity');
     const manifest = parseManifest(session.manifest_bytes);
@@ -36,6 +41,9 @@ export class RecoveryStagingService {
     ]);
     const last = new Map<string, string>();
     const counts: Record<string, number> = {};
+    let completed = 0;
+    const total = manifest.chunks.reduce((sum, d) => sum + d.rows, 0);
+    report?.({ phase: 'loading_rows', completed, total, unit: 'rows' });
     for (const d of manifest.chunks) {
       const [chunk] = await m.query(
         'SELECT * FROM recovery_chunks WHERE recovery_id=$1 AND chunk_index=$2',
@@ -59,6 +67,9 @@ export class RecoveryStagingService {
           [session.recovery_id, d.entity, key, row],
         );
         counts[d.entity] = (counts[d.entity] ?? 0) + 1;
+        completed++;
+        if (completed % 100 === 0 || completed === total)
+          report?.({ phase: 'loading_rows', completed, total, unit: 'rows' });
       }
     }
     return { manifest, counts };

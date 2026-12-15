@@ -1,3 +1,4 @@
+import type { RecoveryProgressReporter } from './recovery-operation-progress';
 import { CustomerCardAssignedPayload } from '../sync/payloads/customer-card-assigned.payload';
 import { LoyaltyPointsRedeemedPayload } from '../sync/payloads/loyalty-points-redeemed.payload';
 import { CustomerCardBatchIssuedPayload } from '../sync/payloads/customer-card-batch-issued.payload';
@@ -65,7 +66,12 @@ import { INVENTORY_UNIT_SEED } from '../inventory/inventory-unit-seed';
 /** Authoritative validators are explicit. A family without one cannot be activated. */
 @Injectable()
 export class RecoveryValidationService {
-  async check(m: EntityManager, manifest: any) {
+  async check(
+    m: EntityManager,
+    manifest: any,
+    report?: RecoveryProgressReporter,
+  ) {
+    report?.({ phase: 'validating_business' });
     const allowed: readonly string[] = [
       ...RECOVERY_VALIDATED_TABLES,
       'event_provenance',
@@ -417,6 +423,12 @@ export class RecoveryValidationService {
     const summary: Record<string, unknown> = {};
     const rowDigests: Record<string, string> = {};
     for (const table of RECOVERY_VALIDATED_TABLES) {
+      report?.({
+        phase: 'checking_materialization',
+        completed: RECOVERY_VALIDATED_TABLES.indexOf(table),
+        total: RECOVERY_VALIDATED_TABLES.length,
+        unit: 'tables',
+      });
       const [r] = await m.query(
         `SELECT count(*)::text AS count FROM "${table}"`,
       );

@@ -28,11 +28,12 @@ export class RecoveryAuthorizationService {
     token: string,
     operation: string,
     recoveryId?: string,
+    lock = true,
   ) {
     if (!token || !/^[0-9a-f]{64}$/.test(token))
       recoveryError(401, 'recovery_unauthorized');
     const [grant] = await m.query(
-      'SELECT * FROM recovery_authorizations WHERE token_hash=$1 FOR UPDATE',
+      `SELECT * FROM recovery_authorizations WHERE token_hash=$1${lock ? ' FOR UPDATE' : ''}`,
       [sha256(token)],
     );
     const completed =
