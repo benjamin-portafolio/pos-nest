@@ -52,4 +52,10 @@ describe('recovery operation progress', () => {
       progress.run('other', 'finalize', async () => {
         throw new Error('private query parameters');
       }),
-  
+    ).rejects.toThrow();
+    expect(progress.snapshot('other').error).toEqual({
+      code: 'recovery_processing_failed',
+      status: 500,
+    });
+  });
+});
