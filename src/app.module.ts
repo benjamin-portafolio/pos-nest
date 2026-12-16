@@ -1,3 +1,4 @@
+import { AllowInactiveBarcodeReassignment1797379200000 } from './migrations/1797379200000-AllowInactiveBarcodeReassignment';
 import { AddCurrentBootstrap1796947200000 } from './migrations/1796947200000-AddCurrentBootstrap';
 import { CurrentBootstrapService } from './recovery/current-bootstrap.service';
 import { AddShortCustomerCardCodes1796774400000 } from './migrations/1796774400000-AddShortCustomerCardCodes';
@@ -133,6 +134,7 @@ import { FinancialReportController } from './reports/financial-report.controller
         synchronize: false,
         // Registro para ejecución explícita; nunca ejecutar migraciones al arrancar.
         migrations: [
+          AllowInactiveBarcodeReassignment1797379200000,
           AddCurrentBootstrap1796947200000,
           AddShortCustomerCardCodes1796774400000,
           AddCompactBarcodes1796256000000,

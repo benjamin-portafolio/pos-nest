@@ -75,3 +75,37 @@ describe('recovery v19 con códigos cortos', () => {
     ).toBe(false);
   });
 });
+
+const signaturesV20 = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'test/fixtures/recovery_v20/source-signatures.json'),
+    'utf8',
+  ),
+) as Record<string, string>;
+describe('recovery v20 con reasignación de códigos inactivos', () => {
+  test.each(Object.entries(signaturesV20))(
+    'acepta Flutter %s conservando versiones anteriores',
+    (_, schema_fingerprint) => {
+      expect(
+        isRecognizedRecoverySource({ schema_version: 20, schema_fingerprint }),
+      ).toBe(true);
+      expect(
+        isRecognizedRecoverySource({ schema_version: 19, schema_fingerprint }),
+      ).toBe(false);
+    },
+  );
+  test('rechaza una huella desconocida y una v19 renombrada como v20', () => {
+    expect(
+      isRecognizedRecoverySource({
+        schema_version: 20,
+        schema_fingerprint: 'a'.repeat(64),
+      }),
+    ).toBe(false);
+    expect(
+      isRecognizedRecoverySource({
+        schema_version: 20,
+        schema_fingerprint: signaturesV19.v19_fresh,
+      }),
+    ).toBe(false);
+  });
+});

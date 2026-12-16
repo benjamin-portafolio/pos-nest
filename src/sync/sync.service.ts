@@ -1,3 +1,7 @@
+import {
+  BARCODE_REASSIGNMENT_CAPABILITY,
+  hasBarcodeReassignmentSchema,
+} from '../barcodes/barcode-reassignment-schema';
 import { CustomerCardBatchIssuedPayload } from './payloads/customer-card-batch-issued.payload';
 import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
 import { LoyaltyPointsRedeemedPayload } from './payloads/loyalty-points-redeemed.payload';
@@ -164,6 +168,10 @@ export class SyncService {
     return {
       status: 'ok',
       capabilities: [
+        ...(this.dataSource.manager &&
+        (await hasBarcodeReassignmentSchema(this.dataSource.manager))
+          ? [BARCODE_REASSIGNMENT_CAPABILITY]
+          : []),
         ...(this.customerCardEventHandler &&
         (await this.customerCardEventHandler.isInstalled(
           this.dataSource.manager,

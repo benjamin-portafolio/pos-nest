@@ -1,3 +1,4 @@
+import { AllowInactiveBarcodeReassignment1797379200000 } from '../migrations/1797379200000-AllowInactiveBarcodeReassignment';
 import { AddCurrentBootstrap1796947200000 } from '../migrations/1796947200000-AddCurrentBootstrap';
 import { CreateConnectionAttempts1794355200000 } from '../migrations/1794355200000-CreateConnectionAttempts';
 import { isUuid } from './recovery-contract';
@@ -43,6 +44,7 @@ async function main() {
     synchronize: false,
     migrationsRun: false,
     migrations: [
+      AllowInactiveBarcodeReassignment1797379200000,
       CreateRecoveryProtocol1794096000000,
       CreateRecoveryDataset1794182400000,
       CreateConnectionAttempts1794355200000,

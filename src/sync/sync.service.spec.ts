@@ -71,6 +71,31 @@ describe('SyncService', () => {
     });
   });
 
+  it('anuncia reasignación solo cuando la función física está instalada', async () => {
+    const queryBuilder = {
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getRawOne: jest.fn().mockResolvedValue({ latest_server_sequence: '0' }),
+    };
+    const query = jest.fn().mockResolvedValue([{ installed: false }]);
+    const source = {
+      manager: { query },
+      getRepository: () => ({ createQueryBuilder: () => queryBuilder }),
+    } as unknown as DataSource;
+    const healthService = new SyncService(
+      source,
+      {} as EventsGateway,
+      conflictService,
+    );
+    expect((await healthService.health()).capabilities).not.toContain(
+      'barcode_reassignment_v1',
+    );
+    query.mockResolvedValue([{ installed: true }]);
+    expect((await healthService.health()).capabilities).toContain(
+      'barcode_reassignment_v1',
+    );
+  });
+
   describe('parseEspacioCreadoPayload', () => {
     it('acepta los valores de evento que envia Flutter', () => {
       expect(

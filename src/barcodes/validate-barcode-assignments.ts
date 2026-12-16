@@ -1,3 +1,4 @@
+import { hasBarcodeReassignmentSchema } from './barcode-reassignment-schema';
 import { reservedBarcode, serverBarcodeIdentity } from './barcode-format';
 interface BarcodeIssueRow {
   barcode: string;
@@ -17,13 +18,16 @@ export async function validateBarcodeAssignments(
   await m.query(
     "SELECT pg_advisory_xact_lock(hashtextextended('barcode-space',0))",
   );
+  const reassignmentInstalled = await hasBarcodeReassignmentSchema(m);
   const seen = new Map<string, string>();
   for (const v of payload.variants) {
     if (!v.barcode) continue;
     if (seen.has(v.barcode) && seen.get(v.barcode) !== v.id) {
       // Legacy duplicates are allowed only for their original variants.
       const rows = await m.query<{ variant_id: string }[]>(
-        'SELECT variant_id FROM barcode_claims WHERE barcode=$1 AND variant_id=ANY($2::uuid[])',
+        reassignmentInstalled
+          ? 'SELECT c.variant_id FROM barcode_claims c JOIN product_variants v ON v.variant_id=c.variant_id JOIN products p ON p.id=v.product_id WHERE c.barcode=$1 AND c.variant_id=ANY($2::uuid[]) AND v.barcode=$1 AND v.active AND p.active'
+          : 'SELECT variant_id FROM barcode_claims WHERE barcode=$1 AND variant_id=ANY($2::uuid[])',
         [v.barcode, [seen.get(v.barcode), v.id]],
       );
       if (rows.length !== 2) return 'Código repetido entre variantes.';
@@ -33,7 +37,26 @@ export async function validateBarcodeAssignments(
       'SELECT variant_id FROM barcode_claims WHERE barcode=$1',
       [v.barcode],
     );
-    if (claims.length && !claims.some((c) => c.variant_id === v.id))
+    const ownClaim = claims.some((c) => c.variant_id === v.id);
+    let canReassign = false;
+    if (reassignmentInstalled && claims.length) {
+      const owners = await m.query<
+        { variant_id: string; available: boolean }[]
+      >(
+        'SELECT v.variant_id,(v.active AND p.active) AS available FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.barcode=$1',
+        [v.barcode],
+      );
+      const existingAssignment = owners.some(
+        (o) => o.variant_id === v.id && o.available,
+      );
+      const otherActive = owners.some(
+        (o) => o.variant_id !== v.id && o.available,
+      );
+      canReassign = !otherActive && owners.some((o) => !o.available);
+      if (otherActive && !existingAssignment)
+        return 'El código ya pertenece a otra variante activa.';
+    }
+    if (claims.length && !ownClaim && !canReassign)
       return 'Código ocupado o retirado.';
     if (v.barcodeSource === 'generated') {
       let [issue] = await m.query<BarcodeIssueRow[]>(
@@ -57,7 +80,9 @@ export async function validateBarcodeAssignments(
       if (
         !issue ||
         !issue.emitted ||
-        (issue.first_variant_id && issue.first_variant_id !== v.id)
+        (issue.first_variant_id &&
+          issue.first_variant_id !== v.id &&
+          !(reassignmentInstalled && (ownClaim || canReassign)))
       )
         return 'Emisión de código no acreditada para esta variante.';
       if (
@@ -84,10 +109,7 @@ export async function validateBarcodeAssignments(
       ).length
     )
       return 'Conserve origen generado para un código emitido.';
-    else if (
-      reservedBarcode(v.barcode) &&
-      !claims.some((c) => c.variant_id === v.id)
-    )
+    else if (reservedBarcode(v.barcode) && !ownClaim && !canReassign)
       return 'Espacio interno reservado: use un código emitido por el POS.';
   }
   return null;
