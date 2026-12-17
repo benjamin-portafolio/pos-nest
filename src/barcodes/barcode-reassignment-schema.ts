@@ -14,14 +14,14 @@ DECLARE can_reassign boolean;
 BEGIN
   IF NEW.barcode IS NULL THEN RETURN NEW; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('barcode-space',0));
-  SELECT EXISTS(SELECT 1 FROM product_variants v JOIN products p ON p.id=v.product_id
+  SELECT EXISTS(SELECT 1 FROM product_variants v JOIN products p ON p.product_id=v.product_id
       WHERE v.barcode=NEW.barcode AND (NOT v.active OR NOT p.active))
-    AND NOT EXISTS(SELECT 1 FROM product_variants v JOIN products p ON p.id=v.product_id
+    AND NOT EXISTS(SELECT 1 FROM product_variants v JOIN products p ON p.product_id=v.product_id
       WHERE v.barcode=NEW.barcode AND v.variant_id<>NEW.variant_id AND v.active AND p.active)
     INTO can_reassign;
 
   IF TG_OP='UPDATE' AND NEW.active AND (NOT OLD.active OR OLD.barcode IS DISTINCT FROM NEW.barcode)
-    AND EXISTS(SELECT 1 FROM product_variants v JOIN products p ON p.id=v.product_id
+    AND EXISTS(SELECT 1 FROM product_variants v JOIN products p ON p.product_id=v.product_id
       WHERE v.barcode=NEW.barcode AND v.variant_id<>NEW.variant_id AND v.active AND p.active) THEN
     RAISE EXCEPTION 'El código ya pertenece a otra variante activa' USING ERRCODE='23505';
   END IF;

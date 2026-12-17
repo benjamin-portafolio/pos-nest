@@ -1,3 +1,5 @@
+import { BARCODE_REASSIGNMENT_FUNCTION } from './barcode-reassignment-schema';
+import { FixBarcodeReassignmentProductKey1797465600000 } from '../migrations/1797465600000-FixBarcodeReassignmentProductKey';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
@@ -25,7 +27,9 @@ integration('inactive barcode reassignment on disposable PostgreSQL', () => {
   const date = 1700000000123;
 
   async function product(m: EntityManager, id = randomUUID()) {
-    await m.query('INSERT INTO products(id,active) VALUES($1,true)', [id]);
+    await m.query('INSERT INTO products(product_id,active) VALUES($1,true)', [
+      id,
+    ]);
     return id;
   }
   async function insert(
@@ -97,10 +101,10 @@ integration('inactive barcode reassignment on disposable PostgreSQL', () => {
     await db.initialize();
     await db.query(`CREATE SCHEMA ${schema}`);
     await db.query(
-      'CREATE TABLE products(id uuid PRIMARY KEY,active boolean NOT NULL)',
+      'CREATE TABLE products(product_id uuid PRIMARY KEY,active boolean NOT NULL)',
     );
     await db.query(
-      'CREATE TABLE product_variants(variant_id uuid PRIMARY KEY,product_id uuid REFERENCES products(id),active boolean NOT NULL,barcode text)',
+      'CREATE TABLE product_variants(variant_id uuid PRIMARY KEY,product_id uuid REFERENCES products(product_id),active boolean NOT NULL,barcode text)',
     );
     await db.transaction(async (m) => {
       await new CreateBarcodeAllocation1796083200000().up(m.queryRunner!);
@@ -325,5 +329,40 @@ integration('inactive barcode reassignment on disposable PostgreSQL', () => {
     expect(
       await db.query('SELECT 1 FROM barcode_claims WHERE barcode=$1', [code]),
     ).toHaveLength(2);
+  });
+  it('repairs an already installed guard using the physical product_id, preserving all rows', async () => {
+    const broken = BARCODE_REASSIGNMENT_FUNCTION.replaceAll(
+      'p.product_id=v.product_id',
+      'p.id=v.product_id',
+    );
+    await db.query(broken);
+    const before = await rows();
+    await expect(
+      db.query(
+        'UPDATE product_variants SET barcode=barcode WHERE barcode IS NOT NULL',
+      ),
+    ).rejects.toThrow('column p.id does not exist');
+    await expect(
+      db.transaction(async (m) => {
+        await new FixBarcodeReassignmentProductKey1797465600000().up(
+          m.queryRunner!,
+        );
+        throw new Error('interrupted repair');
+      }),
+    ).rejects.toThrow('interrupted repair');
+    await expect(
+      db.query(
+        'UPDATE product_variants SET barcode=barcode WHERE barcode IS NOT NULL',
+      ),
+    ).rejects.toThrow('column p.id does not exist');
+    for (let i = 0; i < 2; i++)
+      await db.transaction((m) =>
+        new FixBarcodeReassignmentProductKey1797465600000().up(m.queryRunner!),
+      );
+    await db.query(
+      'UPDATE product_variants SET barcode=barcode WHERE barcode IS NOT NULL',
+    );
+    expect(await rows()).toEqual(before);
+    expect(await hasBarcodeReassignmentSchema(db.manager)).toBe(true);
   });
 });

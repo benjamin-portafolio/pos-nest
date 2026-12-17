@@ -26,7 +26,7 @@ export async function validateBarcodeAssignments(
       // Legacy duplicates are allowed only for their original variants.
       const rows = await m.query<{ variant_id: string }[]>(
         reassignmentInstalled
-          ? 'SELECT c.variant_id FROM barcode_claims c JOIN product_variants v ON v.variant_id=c.variant_id JOIN products p ON p.id=v.product_id WHERE c.barcode=$1 AND c.variant_id=ANY($2::uuid[]) AND v.barcode=$1 AND v.active AND p.active'
+          ? 'SELECT c.variant_id FROM barcode_claims c JOIN product_variants v ON v.variant_id=c.variant_id JOIN products p ON p.product_id=v.product_id WHERE c.barcode=$1 AND c.variant_id=ANY($2::uuid[]) AND v.barcode=$1 AND v.active AND p.active'
           : 'SELECT variant_id FROM barcode_claims WHERE barcode=$1 AND variant_id=ANY($2::uuid[])',
         [v.barcode, [seen.get(v.barcode), v.id]],
       );
@@ -43,7 +43,7 @@ export async function validateBarcodeAssignments(
       const owners = await m.query<
         { variant_id: string; available: boolean }[]
       >(
-        'SELECT v.variant_id,(v.active AND p.active) AS available FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.barcode=$1',
+        'SELECT v.variant_id,(v.active AND p.active) AS available FROM product_variants v JOIN products p ON p.product_id=v.product_id WHERE v.barcode=$1',
         [v.barcode],
       );
       const existingAssignment = owners.some(

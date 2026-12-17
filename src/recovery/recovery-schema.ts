@@ -78,6 +78,7 @@ export const SCHEMA_FINGERPRINT_SQL = `SELECT encode(sha256(convert_to(string_ag
 ) s`;
 
 export const ADMITTED_MIGRATIONS = [
+  'FixBarcodeReassignmentProductKey1797465600000',
   'AllowInactiveBarcodeReassignment1797379200000',
   'AddCurrentBootstrap1796947200000',
   'CreateSupplierOrderLayouts1796428800000',

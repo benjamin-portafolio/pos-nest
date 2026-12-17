@@ -41,7 +41,12 @@ import { ClienteCreadoPayload } from './payloads/cliente-creado.payload';
 import { ClienteActualizadoPayload } from './payloads/cliente-actualizado.payload';
 import { VentaEventHandler } from './venta-event.handler';
 import { randomUUID } from 'crypto';
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { Brackets, DataSource, EntityManager, In } from 'typeorm';
 import { EspacioEntity } from '../entities/espacio.entity';
 import { EventEntity } from '../entities/event.entity';
@@ -129,6 +134,7 @@ const MAX_CONFLICT_LIMIT = 500;
 
 @Injectable()
 export class SyncService {
+  private readonly logger = new Logger(SyncService.name);
   constructor(
     private readonly dataSource: DataSource,
     private readonly eventsGateway: EventsGateway,
@@ -226,32 +232,56 @@ export class SyncService {
     const acceptedEvents: EventEntity[] = [];
 
     for (const event of body.events) {
-      const result = await this.processEvent(
-        body.device_id,
-        event,
-        allowCashException,
-      );
+      let result: PushEventResultDto;
+      try {
+        result = await this.processEvent(
+          body.device_id,
+          event,
+          allowCashException,
+        );
+      } catch (error) {
+        // processEvent commits each event in its own transaction. An unexpected
+        // failure must leave this event retryable and allow independent work on.
+        this.logger.error(
+          `Error procesando evento ${event?.event_id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+        result = {
+          event_id: event?.event_id,
+          status: 'pending',
+          server_sequence: null,
+          created_at_server: null,
+          reason:
+            'Error interno al procesar este evento. Se conserva pendiente; los eventos independientes continúan. Revise el registro del servidor con su event_id.',
+        };
+      }
       results.push(result);
 
       if (result.status === 'accepted') {
-        const accepted = await this.dataSource
-          .getRepository(EventEntity)
-          .findOneBy({ eventId: result.event_id });
+        try {
+          const accepted = await this.dataSource
+            .getRepository(EventEntity)
+            .findOneBy({ eventId: result.event_id });
 
-        if (accepted) {
-          acceptedEvents.push(accepted);
+          if (accepted) acceptedEvents.push(accepted);
+        } catch (error) {
+          this.logger.error('Error preparando aviso de evento aceptado', error);
         }
       }
     }
 
     if (acceptedEvents.length > 0) {
-      await this.eventsGateway.notifyEventsAvailable({
-        latestServerSequence: this.maxServerSequence(acceptedEvents),
-        eventTypes: [
-          ...new Set(acceptedEvents.map((event) => event.eventType)),
-        ],
-        sourceDeviceId: body.device_id,
-      });
+      try {
+        await this.eventsGateway.notifyEventsAvailable({
+          latestServerSequence: this.maxServerSequence(acceptedEvents),
+          eventTypes: [
+            ...new Set(acceptedEvents.map((event) => event.eventType)),
+          ],
+          sourceDeviceId: body.device_id,
+        });
+      } catch (error) {
+        this.logger.error('Error publicando aviso de eventos aceptados', error);
+      }
     }
 
     return {
