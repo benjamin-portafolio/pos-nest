@@ -16,6 +16,8 @@ import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { DataSource } from 'typeorm';
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { RecoveryAdminGuard } from '../recovery/recovery-admin.guard';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { EventEntity } from '../entities/event.entity';
@@ -95,7 +97,10 @@ integration('Ajustes PostgreSQL + HTTP aislados', () => {
     );
     const module = await Test.createTestingModule({
       controllers: [SyncController],
-      providers: [{ provide: SyncService, useValue: service }],
+      providers: [
+        { provide: SyncService, useValue: service },
+        { provide: RecoveryAdminGuard, useValue: new RecoveryAdminGuard(new ConfigService({})) },
+      ],
     }).compile();
     app = module.createNestApplication();
     await app.listen(0, '127.0.0.1');
@@ -379,7 +384,7 @@ integration('Ajustes PostgreSQL + HTTP aislados', () => {
     try {
       await expect(
         service.pushEvents({ device_id: 'A', events: [envelope()] }),
-      ).rejects.toThrow('injected');
+      ).resolves.toMatchObject({ results: [{ status: 'pending' }] });
       expect(await snapshot()).toEqual(before);
     } finally {
       await db.query(`DROP TRIGGER fail_write ON ${table}`);
@@ -478,7 +483,7 @@ integration('Ajustes PostgreSQL + HTTP aislados', () => {
       try {
         await expect(
           service.pushEvents({ device_id: 'A', events: [envelope()] }),
-        ).rejects.toThrow('injected');
+        ).resolves.toMatchObject({ results: [{ status: 'pending' }] });
         expect(await snapshot()).toEqual(before);
       } finally {
         await db.query(`DROP TRIGGER fail_write ON ${table}`);
@@ -584,7 +589,7 @@ integration('Ajustes PostgreSQL + HTTP aislados', () => {
     const before=await db.manager.find(InventoryBalanceEntity);
     await db.query(`CREATE FUNCTION reject_reconciliation_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected reconciliation failure'; END $$`);
     await db.query(`CREATE TRIGGER fail_reconciliation AFTER INSERT OR UPDATE ON ${table} FOR EACH ROW EXECUTE FUNCTION reject_reconciliation_write()`);
-    try { await expect(push(e)).rejects.toThrow(); } finally { await db.query(`DROP TRIGGER fail_reconciliation ON ${table}`);await db.query('DROP FUNCTION reject_reconciliation_write()'); }
+    try { await expect(push(e)).resolves.toMatchObject({status:'pending'}); } finally { await db.query(`DROP TRIGGER fail_reconciliation ON ${table}`);await db.query('DROP FUNCTION reject_reconciliation_write()'); }
     expect(await db.manager.count(SaleReconciliationEffectEntity)).toBe(0);
     expect(await db.manager.find(InventoryBalanceEntity)).toEqual(before);
     expect(await db.manager.existsBy(EventEntity,{eventId:e.event_id})).toBe(false);

@@ -1,3 +1,4 @@
+import { ManualPriceMetadata } from './manual-price-metadata';
 import { LoyaltySaleSnapshot } from './loyalty-sale-snapshot';
 import { CashBindingPayload } from './cash-binding.payload';
 import { requiredRecord, requiredUuidV4 } from './inventory-movement.payload';
@@ -5,11 +6,12 @@ import { requiredRecord, requiredUuidV4 } from './inventory-movement.payload';
 export interface SaleSnapshot {
   /** Local presentation helper; never determines money or physical consumption. */
   consumption_configuration_key?: string | null;
-  price_snapshot_version?: 2;
+  price_snapshot_version?: 2 | 3;
+  manual_price_metadata?: ReturnType<typeof ManualPriceMetadata.parse> | null;
   normal_price_minor_snapshot?: number;
   offer_price_minor_snapshot?: number | null;
-  effective_price_source?: 'normal' | 'offer';
-  price_selection?: 'inherit';
+  effective_price_source?: 'normal' | 'offer' | 'manual';
+  price_selection?: 'inherit' | 'normal' | 'offer' | 'manual';
   price_configuration_event_id?: string;
   variant_id: string;
   product_name_snapshot: string;
@@ -123,12 +125,15 @@ function parseLine(value: unknown): ConfirmedSaleLine {
   if (priceKeys.some((k) => Object.prototype.hasOwnProperty.call(s, k))) {
     if (
       !priceKeys.every((k) => Object.prototype.hasOwnProperty.call(s, k)) ||
-      s.price_snapshot_version !== 2 ||
-      s.price_selection !== 'inherit' ||
-      !['normal', 'offer'].includes(s.effective_price_source as string)
+      ![2, 3].includes(s.price_snapshot_version as number) ||
+      !(
+        s.price_snapshot_version === 2
+          ? ['inherit']
+          : ['inherit', 'normal', 'offer', 'manual']
+      ).includes(s.price_selection as string)
     )
       throw new Error('Snapshot de precio v2 incompleto.');
-    snapshot.price_snapshot_version = 2;
+    snapshot.price_snapshot_version = s.price_snapshot_version as 2 | 3;
     snapshot.normal_price_minor_snapshot = integer(
       s.normal_price_minor_snapshot,
       1,
@@ -144,12 +149,67 @@ function parseLine(value: unknown): ConfirmedSaleLine {
       throw new Error('Oferta mayor al normal.');
     snapshot.effective_price_source = s.effective_price_source as
       | 'normal'
-      | 'offer';
-    snapshot.price_selection = 'inherit';
+      | 'offer'
+      | 'manual';
+    snapshot.price_selection =
+      s.price_selection as SaleSnapshot['price_selection'];
     snapshot.price_configuration_event_id = requiredUuidV4(
       s.price_configuration_event_id,
       'price_configuration_event_id',
     );
+  }
+  if (s.price_snapshot_version === 3) {
+    const baseKeys = [
+      'variant_id',
+      'product_name_snapshot',
+      'variant_name_snapshot',
+      'sale_mode_snapshot',
+      'quantity',
+      'measured_quantity_atomic',
+      'unit_price_minor',
+      'standard_cost_minor_snapshot',
+      'price_reference_quantity_atomic_snapshot',
+      'sale_unit_code_snapshot',
+      'sale_unit_symbol_snapshot',
+      'sale_unit_atomic_factor_snapshot',
+    ];
+    const allowed = new Set([
+      ...baseKeys,
+      ...priceKeys,
+      'manual_price_metadata',
+      'consumption_configuration_key',
+    ]);
+    if (
+      !baseKeys.every((k) => Object.hasOwn(s, k)) ||
+      !Object.hasOwn(s, 'manual_price_metadata') ||
+      Object.keys(s).some((k) => !allowed.has(k))
+    )
+      throw new Error('Snapshot v3 incompleto o desconocido.');
+    snapshot.manual_price_metadata =
+      s.manual_price_metadata === null
+        ? null
+        : ManualPriceMetadata.parse(s.manual_price_metadata);
+  } else if (Object.hasOwn(s, 'manual_price_metadata')) {
+    throw new Error('Evidencia manual fuera de v3.');
+  }
+  if (snapshot.price_snapshot_version !== undefined) {
+    const selection = snapshot.price_selection,
+      source = snapshot.effective_price_source;
+    if (selection === 'manual') {
+      if (source !== 'manual' || !snapshot.manual_price_metadata)
+        throw new Error('Manual sin evidencia.');
+    } else {
+      if (
+        snapshot.manual_price_metadata != null ||
+        !['normal', 'offer'].includes(source as string) ||
+        (selection !== 'inherit' && source !== selection) ||
+        snapshot.unit_price_minor !==
+          (source === 'offer'
+            ? snapshot.offer_price_minor_snapshot
+            : snapshot.normal_price_minor_snapshot)
+      )
+        throw new Error('Precio o fuente incoherentes.');
+    }
   }
   const measured = snapshot.sale_mode_snapshot === 'measured';
   if (
@@ -247,7 +307,7 @@ export class VentaConfirmadaPayload {
     readonly occurredAtMs: number | null,
     readonly paymentReference: string | null,
     readonly cash: CashBindingPayload | null,
-    readonly pricingContractVersion: 2 | null,
+    readonly pricingContractVersion: 2 | 3 | null,
     readonly pricingMode: 'normal' | 'offer' | null,
     readonly loyalty: LoyaltySaleSnapshot | null,
   ) {}
@@ -300,22 +360,27 @@ export class VentaConfirmadaPayload {
     if (
       version !== mode ||
       (version &&
-        (j.pricing_contract_version !== 2 ||
+        (![2, 3].includes(j.pricing_contract_version as number) ||
           !['normal', 'offer'].includes(j.pricing_mode as string)))
     )
       throw new Error('Contrato de precio inválido.');
     const lines = j.lines.map(parseLine);
     for (const { snapshot: s } of lines) {
-      if (s.price_snapshot_version === 2) {
-        if (!version) throw new Error('Línea v2 requiere contrato v2.');
+      if (s.price_snapshot_version !== undefined) {
+        if (
+          !version ||
+          (j.pricing_contract_version as number) < s.price_snapshot_version
+        )
+          throw new Error('Línea requiere cabecera compatible.');
         const offer =
           j.pricing_mode === 'offer' && s.offer_price_minor_snapshot != null;
         if (
-          s.effective_price_source !== (offer ? 'offer' : 'normal') ||
-          s.unit_price_minor !==
-            (offer
-              ? s.offer_price_minor_snapshot
-              : s.normal_price_minor_snapshot)
+          s.price_selection === 'inherit' &&
+          (s.effective_price_source !== (offer ? 'offer' : 'normal') ||
+            s.unit_price_minor !==
+              (offer
+                ? s.offer_price_minor_snapshot
+                : s.normal_price_minor_snapshot))
         )
           throw new Error('Precio efectivo inconsistente.');
       }
@@ -369,7 +434,7 @@ export class VentaConfirmadaPayload {
       credit ? (j.occurred_at_ms as number) : null,
       reference,
       CashBindingPayload.optional(j.cash, j.payment_method as string, total),
-      version ? 2 : null,
+      version ? (j.pricing_contract_version as 2 | 3) : null,
       version ? (j.pricing_mode as 'normal' | 'offer') : null,
       loyalty,
     );

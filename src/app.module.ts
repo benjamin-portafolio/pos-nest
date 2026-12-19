@@ -1,3 +1,4 @@
+import { AddLinePricing1797552000000 } from './migrations/1797552000000-AddLinePricing';
 import { FixBarcodeReassignmentProductKey1797465600000 } from './migrations/1797465600000-FixBarcodeReassignmentProductKey';
 import { AllowInactiveBarcodeReassignment1797379200000 } from './migrations/1797379200000-AllowInactiveBarcodeReassignment';
 import { AddCurrentBootstrap1796947200000 } from './migrations/1796947200000-AddCurrentBootstrap';
@@ -135,6 +136,7 @@ import { FinancialReportController } from './reports/financial-report.controller
         synchronize: false,
         // Registro para ejecución explícita; nunca ejecutar migraciones al arrancar.
         migrations: [
+          AddLinePricing1797552000000,
           FixBarcodeReassignmentProductKey1797465600000,
           AllowInactiveBarcodeReassignment1797379200000,
           AddCurrentBootstrap1796947200000,

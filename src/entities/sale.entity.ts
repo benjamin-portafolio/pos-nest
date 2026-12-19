@@ -12,7 +12,7 @@ import { SyncProjectionEntity } from './sync-projection.entity';
 @Check('ck_sales_total', '"total_minor" BETWEEN 0 AND 9007199254740991')
 @Check(
   'ck_sales_pricing',
-  "(pricing_contract_version IS NULL AND pricing_mode IS NULL) OR (pricing_contract_version IS NOT NULL AND pricing_contract_version = 2 AND pricing_mode IS NOT NULL AND pricing_mode IN ('normal','offer'))",
+  "(pricing_contract_version IS NULL AND pricing_mode IS NULL) OR (pricing_contract_version IS NOT NULL AND pricing_contract_version IN (2,3) AND pricing_mode IS NOT NULL AND pricing_mode IN ('normal','offer'))",
 )
 export class SaleEntity extends SyncProjectionEntity {
   @Column({ name: 'pricing_contract_version', type: 'integer', nullable: true })

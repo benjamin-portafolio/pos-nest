@@ -104,14 +104,17 @@ export async function validateRecoverySales(m: EntityManager) {
         'sale_items',
         line.sale_item_id,
       );
-      const normalized = (l: any) => ({
-        ...l,
-        snapshot: {
-          ...l.snapshot,
-          consumption_configuration_key:
-            l.snapshot.consumption_configuration_key ?? null,
-        },
-      });
+      const normalized = (l: any) =>
+        l.snapshot.price_snapshot_version === 3
+          ? l
+          : {
+              ...l,
+              snapshot: {
+                ...l.snapshot,
+                consumption_configuration_key:
+                  l.snapshot.consumption_configuration_key ?? null,
+              },
+            };
       compare(
         { snapshot: normalized(row.snapshot) },
         { snapshot: normalized(line) },

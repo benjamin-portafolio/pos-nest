@@ -1,3 +1,6 @@
+import { ConfirmedSaleHistory } from './payloads/confirmed-sale-history';
+import { VariantSupplierEntity } from '../entities/variant-supplier.entity';
+import { SupplierEntity } from '../entities/supplier.entity';
 import { SaleAdjustmentEntity } from '../entities/sale-adjustment.entity';
 import { SaleAdjustmentLineEntity } from '../entities/sale-adjustment-line.entity';
 import { SaleCreditReductionEntity } from '../entities/sale-credit-reduction.entity';
@@ -70,9 +73,12 @@ integration('Venta efectivo PostgreSQL aislado', () => {
     db = new DataSource({
       ...connection,
       schema,
+      extra: { options: '-c search_path='+schema+',public' },
       synchronize: true,
       entities: [
         ...adjustmentEntities,
+        SupplierEntity,
+        VariantSupplierEntity,
         CashSessionEntity,CashMovementEntity,FinancialCategoryEntity,FinancialEntryEntity,
         ClienteEntity,
         CreditSaleEntity,
@@ -388,6 +394,51 @@ integration('Venta efectivo PostgreSQL aislado', () => {
       expect(await db.manager.count(SaleEntity)).toBe(0);expect(await db.manager.count(SalePaymentEntity)).toBe(0);expect(await db.manager.count(InventoryMovementEntity)).toBe(0);
     });
   }
+  for (const selection of ['normal','offer','manual']) {
+    it(`S2 v3 ${selection}: histórica tardía, proyección, pull y retry único`, async()=>{
+      await knownPrice();
+      const mode=selection==='normal'?'offer':'normal';
+      const e=v2Sale(configId,mode);const l=(e.payload.lines as any[])[0];
+      const price=selection==='normal'?10000:selection==='offer'?8000:9200;
+      Object.assign(e.payload,{pricing_contract_version:3,total_minor:price,change_minor:20000-price});
+      Object.assign(l.snapshot,{price_snapshot_version:3,price_selection:selection,effective_price_source:selection,unit_price_minor:price,
+        manual_price_metadata:selection==='manual'?{operation_id:randomUUID(),user_id:'original-owner',device_id:'offline-device',changed_at_ms:1797500000000,reason:null}:null});
+      await db.manager.update(ProductVariantEntity,{id:variantId},{salePriceMinor:'15000',offerPriceMinor:null});
+      expect((await push(e)).status).toBe('accepted');expect((await push(e)).status).toBe('duplicate');
+      expect((await db.manager.findOneByOrFail(SaleItemEntity,{saleId:e.aggregate_id})).snapshot).toEqual(l);
+      expect((await db.manager.findOneByOrFail(SaleEntity,{id:e.aggregate_id})).pricingContractVersion).toBe(3);
+      expect(await db.manager.count(SalePaymentEntity)).toBe(1);expect(await db.manager.count(InventoryMovementEntity)).toBe(1);
+      const pulled=await service.pullEvents({device_id:'other',since:0});expect(pulled.events.find(x=>x.event_id===e.event_id)?.payload).toEqual(e.payload);
+    });
+  }
+  it('S2 v3 mixta legado/v2/v3 conserva selecciones sin duplicar efectos',async()=>{
+    await knownPrice();const e=v2Sale(configId,'normal');const lines=e.payload.lines as any[];
+    const legacy=(sale('direct').payload.lines as any[])[0];const manual=JSON.parse(JSON.stringify(lines[0]));manual.sale_item_id=randomUUID();manual.consumptions[0].movement_id=randomUUID();
+    Object.assign(manual.snapshot,{price_snapshot_version:3,price_selection:'manual',effective_price_source:'manual',unit_price_minor:9200,manual_price_metadata:{operation_id:randomUUID(),user_id:'u',device_id:'d',changed_at_ms:1797500000000,reason:null}});
+    lines.push(legacy,manual);Object.assign(e.payload,{pricing_contract_version:3,total_minor:29200,received_minor:30000,change_minor:800});
+    for (const [i,line] of lines.entries()) expect({i,error:await ConfirmedSaleHistory.validateHistory(db.manager,line)}).toEqual({i,error:null});
+    expect(await push(e)).toEqual(expect.objectContaining({status:'accepted'}));expect((await push(e)).status).toBe('duplicate');
+    const stored=await db.manager.find(SaleItemEntity,{where:{saleId:e.aggregate_id},order:{sortOrder:'ASC'}});expect(stored.map(l=>l.snapshot)).toEqual(lines);
+    expect(await db.manager.count(SalePaymentEntity)).toBe(1);expect(await db.manager.count(InventoryMovementEntity)).toBe(3);
+  });
+  it('S2 v3 manual mantiene historia de precio separada del consumo', async()=>{
+    await knownPrice();const priceId=configId;const original=await db.manager.findOneByOrFail(EventEntity,{eventId:priceId});
+    configId=randomUUID();const payload=JSON.parse(JSON.stringify(original.payload));
+    Object.assign(payload.variants[0],{sale_price_minor:15000,offer_price_minor:null,standard_cost_minor:999});
+    await db.manager.save(EventEntity,{eventId:configId,aggregateType:'product',aggregateId:productId,eventType:'producto_creado',deviceId:'tablet',userId:'user',createdAtLocal:new Date(),syncStatus:EventSyncStatus.SYNCED,payload});
+    const e=v2Sale(priceId,'normal');const l=(e.payload.lines as any[])[0];
+    Object.assign(e.payload,{pricing_contract_version:3,total_minor:9200,change_minor:10800});
+    Object.assign(l.snapshot,{price_snapshot_version:3,price_selection:'manual',effective_price_source:'manual',unit_price_minor:9200,manual_price_metadata:{operation_id:randomUUID(),user_id:'seller-original',device_id:'offline-original',changed_at_ms:1797500000000,reason:null}});
+    expect((await push(e)).status).toBe('accepted');
+    const saved=await db.manager.findOneByOrFail(SaleItemEntity,{saleId:e.aggregate_id});expect(saved.snapshot.configuration_event_id).toBe(configId);expect(saved.snapshot.snapshot.price_configuration_event_id).toBe(priceId);
+    expect(saved.snapshot.snapshot.standard_cost_minor_snapshot).toBe(900);
+  });
+  it('S2 manual no exime costo histórico ni genera efectos al rechazar',async()=>{
+    await knownPrice();const e=v2Sale(configId,'normal');const l=(e.payload.lines as any[])[0];
+    Object.assign(e.payload,{pricing_contract_version:3,total_minor:9200,change_minor:10800});
+    Object.assign(l.snapshot,{price_snapshot_version:3,price_selection:'manual',effective_price_source:'manual',unit_price_minor:9200,standard_cost_minor_snapshot:901,manual_price_metadata:{operation_id:randomUUID(),user_id:'u',device_id:'d',changed_at_ms:1797500000000,reason:null}});
+    expect(['rejected','conflict']).toContain((await push(e)).status);expect(await db.manager.count(SaleEntity)).toBe(0);expect(await db.manager.count(SalePaymentEntity)).toBe(0);expect(await db.manager.count(InventoryMovementEntity)).toBe(0);
+  });
   it('caja: sale_payment aplicado sin cambio y abono real, corte por movimientos',async()=>{
     const opening:PushEventDto={event_id:randomUUID(),aggregate_id:randomUUID(),aggregate_type:'cash_session',event_type:'caja_abierta',device_id:'tablet',user_id:'user',created_at_local:new Date().toISOString(),base_version:1,payload:{opening_minor:1000,opened_at_ms:Date.now()}};
     expect((await push(opening)).status).toBe('accepted');
@@ -435,7 +486,7 @@ integration('Venta efectivo PostgreSQL aislado', () => {
         'saveRefs',
       )
       .mockRejectedValueOnce(new Error('injected'));
-    await expect(push(e)).rejects.toThrow('injected');
+    expect((await push(e)).status).toBe('pending');
     spy.mockRestore();
     expect(await db.manager.count(SalePaymentEntity)).toBe(0);
     expect(await db.manager.count(InventoryMovementEntity)).toBe(0);
@@ -562,7 +613,7 @@ integration('Venta efectivo PostgreSQL aislado', () => {
         'saveRefs',
       )
       .mockRejectedValueOnce(new Error('injected'));
-    await expect(push(e)).rejects.toThrow('injected');
+    expect((await push(e)).status).toBe('pending');
     spy.mockRestore();
     expect(
       await db.manager.findOneBy(EventEntity, { eventId: e.event_id }),

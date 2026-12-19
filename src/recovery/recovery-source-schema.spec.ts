@@ -109,3 +109,37 @@ describe('recovery v20 con reasignación de códigos inactivos', () => {
     ).toBe(false);
   });
 });
+
+const signaturesV21 = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'test/fixtures/recovery_v21/source-signatures.json'),
+    'utf8',
+  ),
+) as Record<string, string>;
+describe('recovery v21 con selección por línea', () => {
+  test.each(Object.entries(signaturesV21))(
+    'acepta Flutter %s sin admitir versiones falsas',
+    (_, schema_fingerprint) => {
+      expect(
+        isRecognizedRecoverySource({ schema_version: 21, schema_fingerprint }),
+      ).toBe(true);
+      expect(
+        isRecognizedRecoverySource({ schema_version: 20, schema_fingerprint }),
+      ).toBe(false);
+    },
+  );
+  test('rechaza una huella desconocida o una v20 reetiquetada', () => {
+    expect(
+      isRecognizedRecoverySource({
+        schema_version: 21,
+        schema_fingerprint: 'a'.repeat(64),
+      }),
+    ).toBe(false);
+    expect(
+      isRecognizedRecoverySource({
+        schema_version: 21,
+        schema_fingerprint: signaturesV20.v20_fresh,
+      }),
+    ).toBe(false);
+  });
+});

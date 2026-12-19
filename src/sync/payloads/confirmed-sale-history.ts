@@ -14,7 +14,7 @@ export class ConfirmedSaleHistory {
     l: ConfirmedSaleLine,
   ): Promise<string | null> {
     const s = l.snapshot;
-    if (s.price_snapshot_version !== 2) return null;
+    if (s.price_snapshot_version == null) return null;
     const base = await manager.findOneBy(EventEntity, {
       eventId: s.price_configuration_event_id!,
     });

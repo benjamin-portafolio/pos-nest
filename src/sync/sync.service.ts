@@ -2,6 +2,10 @@ import {
   BARCODE_REASSIGNMENT_CAPABILITY,
   hasBarcodeReassignmentSchema,
 } from '../barcodes/barcode-reassignment-schema';
+import {
+  hasLinePricingSchema,
+  LINE_PRICING_CAPABILITY,
+} from './line-pricing-schema';
 import { CustomerCardBatchIssuedPayload } from './payloads/customer-card-batch-issued.payload';
 import { CustomerLoyaltyProjector } from './customer-loyalty.projector';
 import { LoyaltyPointsRedeemedPayload } from './payloads/loyalty-points-redeemed.payload';
@@ -204,6 +208,11 @@ export class SyncService {
           ? [SupplierOrderLayoutSavedPayload.capability]
           : []),
         'offer_pricing_v2',
+        ...(this.ventaEventHandler &&
+        this.dataSource.manager &&
+        (await hasLinePricingSchema(this.dataSource.manager))
+          ? [LINE_PRICING_CAPABILITY]
+          : []),
         'product_suppliers_v1',
         'supplier_replenishment_v1',
         ...(this.supplierOrderEventHandler

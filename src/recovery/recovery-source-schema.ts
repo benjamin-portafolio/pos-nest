@@ -51,6 +51,16 @@ const recognizedSourceV20Fingerprints = new Set([
   'b3db83918b7e65c74259bab0b91a8d48e6131f571f1aa56b1fcc1874dbd63535',
 ]);
 
+// v21: line pricing, accredited by Flutter fresh + physical migration routes.
+const recognizedSourceV21Fingerprints = new Set([
+  '16c91137d9c3531117f61e193eaa914cf221dea3877048f0a3d61f2612789f87',
+  '50be81eca4cd973761e7a4fbc0508d79f27f9c7206b708fe791d09c157ddb9e9',
+  '7e25c63e69b8a4c31ae28356f0dca1035d97898421f2552ecd4ee4403a0b52c3',
+  '883aece055d33ec58f4f9f7d883b2180d2c6f2da6f59f22d10c3aa9f134c8aad',
+  'bf53a862574c3106c59751ed629b5f7b9d5930303769d8c3390a071cb3987ba8',
+  'd27963e78917e9538fa60930fc351da56b074cce3ccd6a6d7f4baf36d77a908d',
+]);
+
 export function isRecognizedRecoverySource(source: {
   schema_version: number;
   schema_fingerprint: string;
@@ -62,6 +72,7 @@ export function isRecognizedRecoverySource(source: {
     [18, recognizedSourceV18Fingerprints],
     [19, recognizedSourceV19Fingerprints],
     [20, recognizedSourceV20Fingerprints],
+    [21, recognizedSourceV21Fingerprints],
   ]);
   return (
     versions.get(source.schema_version)?.has(source.schema_fingerprint) ?? false
