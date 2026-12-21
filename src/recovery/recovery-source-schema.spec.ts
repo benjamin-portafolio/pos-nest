@@ -143,3 +143,20 @@ describe('recovery v21 con selección por línea', () => {
     ).toBe(false);
   });
 });
+
+describe('tarjeta v22: huellas acreditadas Flutter', () => {
+  const signatures = JSON.parse(
+    readFileSync(
+      join(process.cwd(), 'test/fixtures/recovery_v22/source-signatures.json'),
+      'utf8',
+    ),
+  ) as Record<string, string>;
+  test.each(Object.entries(signatures))('%s', (_, schema_fingerprint) => {
+    expect(
+      isRecognizedRecoverySource({ schema_version: 22, schema_fingerprint }),
+    ).toBe(true);
+    expect(
+      isRecognizedRecoverySource({ schema_version: 21, schema_fingerprint }),
+    ).toBe(false);
+  });
+});

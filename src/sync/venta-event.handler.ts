@@ -236,6 +236,7 @@ export class VentaEventHandler {
         saleId: event.aggregate_id,
         method: p.paymentMethod,
         reference: p.paymentReference,
+        cardPayment: p.cardPayment?.toJson() ?? null,
         currency: 'MXN',
         amountMinor: String(p.totalMinor),
         receivedMinor: String(p.receivedMinor),

@@ -1,4 +1,8 @@
 import {
+  CARD_PAYMENTS_CAPABILITY,
+  hasCardPaymentSchema,
+} from './card-payment-schema';
+import {
   BARCODE_REASSIGNMENT_CAPABILITY,
   hasBarcodeReassignmentSchema,
 } from '../barcodes/barcode-reassignment-schema';
@@ -208,6 +212,11 @@ export class SyncService {
           ? [SupplierOrderLayoutSavedPayload.capability]
           : []),
         'offer_pricing_v2',
+        ...(this.ventaEventHandler &&
+        this.dataSource.manager &&
+        (await hasCardPaymentSchema(this.dataSource.manager))
+          ? [CARD_PAYMENTS_CAPABILITY]
+          : []),
         ...(this.ventaEventHandler &&
         this.dataSource.manager &&
         (await hasLinePricingSchema(this.dataSource.manager))

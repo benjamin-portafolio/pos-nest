@@ -202,6 +202,7 @@ export async function validateRecoverySales(m: EntityManager) {
           method: p.paymentMethod,
           currency: 'MXN',
           reference: p.paymentReference,
+          card_payment: p.cardPayment?.toJson() ?? null,
           amount_minor: String(p.totalMinor),
           received_minor: String(p.receivedMinor),
           change_minor: String(p.changeMinor),

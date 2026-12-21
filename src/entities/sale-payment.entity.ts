@@ -1,4 +1,9 @@
 import {
+  CARD_PAYMENT_CHECK,
+  PAYMENT_CHANGE_CHECK,
+  PAYMENT_METHOD_CHECK,
+} from '../sync/card-payment-schema';
+import {
   Check,
   Column,
   Entity,
@@ -9,14 +14,9 @@ import {
 import { SyncProjectionEntity } from './sync-projection.entity';
 import { SaleEntity } from './sale.entity';
 @Entity({ name: 'sale_payments' })
-@Check(
-  'ck_cash_payment',
-  '"amount_minor" >= 0 AND "received_minor" >= "amount_minor" AND "received_minor" <= 9007199254740991 AND "change_minor" = "received_minor" - "amount_minor"',
-)
-@Check(
-  'ck_direct_payment_method',
-  `"method" IN ('cash', 'transfer') AND "currency" = 'MXN' AND ("method" <> 'transfer' OR ("received_minor" = "amount_minor" AND "change_minor" = 0))`,
-)
+@Check('ck_cash_payment', PAYMENT_CHANGE_CHECK)
+@Check('ck_direct_payment_method', PAYMENT_METHOD_CHECK)
+@Check('ck_card_payment', `COALESCE((${CARD_PAYMENT_CHECK}),false)`)
 export class SalePaymentEntity extends SyncProjectionEntity {
   @PrimaryColumn('uuid', { name: 'payment_id' }) id: string;
   @Column('uuid', { name: 'sale_id', unique: true }) saleId: string;
@@ -28,6 +28,9 @@ export class SalePaymentEntity extends SyncProjectionEntity {
   @Column({ type: 'varchar', length: 500, nullable: true }) reference:
     | string
     | null;
+  /** Desglose histórico del proveedor; NULL para efectivo/transferencia. */
+  @Column({ name: 'card_payment', type: 'jsonb', nullable: true })
+  cardPayment: Record<string, unknown> | null;
   @Column({ name: 'amount_minor', type: 'bigint' }) amountMinor: string;
   @Column({ name: 'received_minor', type: 'bigint' }) receivedMinor: string;
   @Column({ name: 'change_minor', type: 'bigint' }) changeMinor: string;

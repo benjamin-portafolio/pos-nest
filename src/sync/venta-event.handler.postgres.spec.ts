@@ -1,3 +1,4 @@
+import { CardPayment } from './payloads/card-payment';
 import { ConfirmedSaleHistory } from './payloads/confirmed-sale-history';
 import { VariantSupplierEntity } from '../entities/variant-supplier.entity';
 import { SupplierEntity } from '../entities/supplier.entity';
@@ -313,6 +314,24 @@ integration('Venta efectivo PostgreSQL aislado', () => {
     Object.assign((base.payload.variants as any[])[0],{offer_price_minor:8000,standard_cost_minor:900});
     await db.manager.save(base);
   }
+  it.each([false,true])('tarjeta conserva neto, referencia, push/pull y duplicado (extra=%s)', async (charge) => {
+    const e=sale();
+    const card=CardPayment.calculate(10000,600,charge);
+    Object.assign(e.payload,{payment_method:'card',received_minor:card.chargedMinor,change_minor:0,card_payment:card.toJson(),payment_reference:' AUTH-6 '});
+    expect((await push(e)).status).toBe('accepted');
+    expect((await push(e)).status).toBe('duplicate');
+    const p=await db.manager.findOneByOrFail(SalePaymentEntity,{saleId:e.aggregate_id});
+    expect(p.method).toBe('card');expect(p.reference).toBe('AUTH-6');
+    expect(p.amountMinor).toBe('10000');expect(p.receivedMinor).toBe(String(card.chargedMinor));expect(p.changeMinor).toBe('0');expect(p.cardPayment).toEqual(card.toJson());
+    expect(await db.manager.count(SalePaymentEntity)).toBe(1);
+    const report=await new CollectionsReportService(db).report(0,Date.now()+10000);
+    expect(report.card_minor).toBe(String(card.chargedMinor));expect(report.total_minor).toBe(String(card.chargedMinor));expect(report.transfer_minor).toBe('0');
+    const pulled=await service.pullEvents({device_id:'other',since:0});
+    expect(pulled.events.find(x=>x.event_id===e.event_id)?.payload.card_payment).toEqual(card.toJson());
+    const invalid=sale();Object.assign(invalid.payload,{payment_method:'card',received_minor:card.chargedMinor,change_minor:0,card_payment:{...card.toJson(),net_minor:1}});
+    expect(()=>VentaConfirmadaPayload.fromJson(invalid.payload)).toThrow();
+    await expect(db.manager.update(SalePaymentEntity,{id:p.id},{cardPayment:{...card.toJson(),net_minor:1}})).rejects.toThrow();
+  });
   it.each(['cash', 'transfer', 'credit'])('S4 v2 %s recibe el importe efectivo y conserva costo histórico', async (method) => {
     await knownPrice();
     const e = v2Sale();

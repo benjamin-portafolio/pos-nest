@@ -1,3 +1,4 @@
+import { CardPayment } from './card-payment';
 import { ManualPriceMetadata } from './manual-price-metadata';
 import { LoyaltySaleSnapshot } from './loyalty-sale-snapshot';
 import { CashBindingPayload } from './cash-binding.payload';
@@ -310,10 +311,13 @@ export class VentaConfirmadaPayload {
     readonly pricingContractVersion: 2 | 3 | null,
     readonly pricingMode: 'normal' | 'offer' | null,
     readonly loyalty: LoyaltySaleSnapshot | null,
+    readonly cardPayment: CardPayment | null,
   ) {}
   static fromJson(j: Record<string, unknown>): VentaConfirmadaPayload {
     if (
-      !['cash', 'credit', 'transfer'].includes(j.payment_method as string) ||
+      !['cash', 'credit', 'transfer', 'card'].includes(
+        j.payment_method as string,
+      ) ||
       j.currency !== 'MXN' ||
       !Array.isArray(j.lines) ||
       !j.lines.length ||
@@ -398,6 +402,14 @@ export class VentaConfirmadaPayload {
     const total = integer(j.total_minor),
       received = integer(j.received_minor),
       change = integer(j.change_minor);
+    const card =
+      j.card_payment == null
+        ? null
+        : CardPayment.fromJson(j.card_payment, total);
+    if ((j.payment_method === 'card') !== (card !== null))
+      throw new Error('Falta desglose de tarjeta.');
+    if (card && (received !== card.chargedMinor || change !== 0))
+      throw new Error('Importe de tarjeta inconsistente.');
     const sum = lines.reduce((n, l) => n + BigInt(lineTotal(l.snapshot)), 0n);
     const movements = lines.flatMap((l) =>
       l.consumptions.flatMap((c) => (c.movement_id ? [c.movement_id] : [])),
@@ -408,7 +420,8 @@ export class VentaConfirmadaPayload {
         (received !== total || change !== 0)) ||
       (credit
         ? total <= 0 || received !== 0 || change !== 0
-        : received < total || change !== received - total) ||
+        : received < total ||
+          (card ? change !== 0 : change !== received - total)) ||
       (clienteEventId != null && !dependencies.includes(clienteEventId)) ||
       new Set(lines.map((l) => l.sale_item_id)).size !== lines.length ||
       new Set(movements).size !== movements.length ||
@@ -437,12 +450,14 @@ export class VentaConfirmadaPayload {
       version ? (j.pricing_contract_version as 2 | 3) : null,
       version ? (j.pricing_mode as 'normal' | 'offer') : null,
       loyalty,
+      card,
     );
   }
   toJson(): Record<string, unknown> {
     return {
       ...(this.cash ? { cash: this.cash.toJson() } : {}),
       ...(this.loyalty ? { loyalty: this.loyalty.toJson() } : {}),
+      ...(this.cardPayment ? { card_payment: this.cardPayment.toJson() } : {}),
       payment_id: this.paymentId,
       payment_method: this.paymentMethod,
       ...(this.paymentReference != null

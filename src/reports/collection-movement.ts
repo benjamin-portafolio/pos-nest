@@ -3,7 +3,7 @@ export interface CollectionMovement {
   id: string;
   event_id: string;
   amount_minor: string;
-  method: 'cash' | 'transfer';
+  method: 'cash' | 'transfer' | 'card';
   reference: string | null;
   occurred_at_ms: string;
   origin: 'sale' | 'customer_payment';

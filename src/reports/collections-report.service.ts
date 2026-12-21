@@ -26,7 +26,7 @@ export class CollectionsReportService {
       .select([
         'p.payment_id AS id',
         'p.created_event_id AS event_id',
-        'p.amount_minor AS amount_minor',
+        "CASE WHEN p.method='card' THEN p.received_minor ELSE p.amount_minor END AS amount_minor",
         'p.method AS method',
         'p.reference AS reference',
         '(extract(epoch FROM e.created_at_local) * 1000)::bigint AS occurred_at_ms',
@@ -69,11 +69,13 @@ export class CollectionsReportService {
       [from, to],
     );
     let cash = 0n,
-      transfer = 0n;
+      transfer = 0n,
+      card = 0n;
     for (const entry of movements) {
       if (entry.method === 'cash') cash += BigInt(entry.amount_minor);
       else if (entry.method === 'transfer')
         transfer += BigInt(entry.amount_minor);
+      else if (entry.method === 'card') card += BigInt(entry.amount_minor);
       else throw new Error('Método de cobro desconocido.');
     }
     return {
@@ -82,7 +84,8 @@ export class CollectionsReportService {
       currency: 'MXN',
       cash_minor: cash.toString(),
       transfer_minor: transfer.toString(),
-      total_minor: (cash + transfer).toString(),
+      card_minor: card.toString(),
+      total_minor: (cash + transfer + card).toString(),
       movements,
     };
   }

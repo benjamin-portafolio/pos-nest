@@ -198,6 +198,7 @@ export const RECOVERY_COLUMNS: Record<string, Record<string, string>> = {
     created_at_local: 'timestamptz',
   },
   sale_payments: {
+    card_payment: 'jsonb',
     active: 'boolean',
     version: 'integer',
     created_event_id: 'uuid',

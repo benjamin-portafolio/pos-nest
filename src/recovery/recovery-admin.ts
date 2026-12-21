@@ -1,3 +1,4 @@
+import { AddCardPayments1797724800000 } from '../migrations/1797724800000-AddCardPayments';
 import { AddLinePricing1797552000000 } from '../migrations/1797552000000-AddLinePricing';
 import { FixBarcodeReassignmentProductKey1797465600000 } from '../migrations/1797465600000-FixBarcodeReassignmentProductKey';
 import { AllowInactiveBarcodeReassignment1797379200000 } from '../migrations/1797379200000-AllowInactiveBarcodeReassignment';
@@ -46,6 +47,7 @@ async function main() {
     synchronize: false,
     migrationsRun: false,
     migrations: [
+      AddCardPayments1797724800000,
       AddLinePricing1797552000000,
       FixBarcodeReassignmentProductKey1797465600000,
       AllowInactiveBarcodeReassignment1797379200000,
