@@ -1,3 +1,4 @@
+import { AddCashRounding1798156800000 } from './migrations/1798156800000-AddCashRounding';
 import { AddCardPayments1797724800000 } from './migrations/1797724800000-AddCardPayments';
 import { AddLinePricing1797552000000 } from './migrations/1797552000000-AddLinePricing';
 import { FixBarcodeReassignmentProductKey1797465600000 } from './migrations/1797465600000-FixBarcodeReassignmentProductKey';
@@ -137,6 +138,7 @@ import { FinancialReportController } from './reports/financial-report.controller
         synchronize: false,
         // Registro para ejecución explícita; nunca ejecutar migraciones al arrancar.
         migrations: [
+          AddCashRounding1798156800000,
           AddCardPayments1797724800000,
           AddLinePricing1797552000000,
           FixBarcodeReassignmentProductKey1797465600000,

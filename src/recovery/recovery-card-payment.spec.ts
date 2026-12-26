@@ -27,6 +27,12 @@ describe('compatibilidad de pagos recuperados', () => {
     expect(() => service.row('sale_payments', p)).not.toThrow();
     expect(Object.hasOwn(p, 'card_payment')).toBe(false);
   });
+  it('pagos anteriores sin cash_rounding_minor se conservan sin inferir redondeo', () => {
+    const p: Record<string, unknown> = { ...payment(), method: 'cash' };
+    delete p.cash_rounding_minor;
+    expect(() => service.row('sale_payments', p)).not.toThrow();
+    expect(Object.hasOwn(p, 'cash_rounding_minor')).toBe(false);
+  });
   it('tarjeta exige snapshot y admite desglose íntegro', () => {
     const quote = CardPayment.calculate(20000, 600, true).toJson();
     const p = {

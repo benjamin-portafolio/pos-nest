@@ -1,4 +1,8 @@
 import {
+  CASH_ROUNDING_CAPABILITY,
+  hasCashRoundingSchema,
+} from './cash-rounding-schema';
+import {
   CARD_PAYMENTS_CAPABILITY,
   hasCardPaymentSchema,
 } from './card-payment-schema';
@@ -212,6 +216,11 @@ export class SyncService {
           ? [SupplierOrderLayoutSavedPayload.capability]
           : []),
         'offer_pricing_v2',
+        ...(this.ventaEventHandler &&
+        this.dataSource.manager &&
+        (await hasCashRoundingSchema(this.dataSource.manager))
+          ? [CASH_ROUNDING_CAPABILITY]
+          : []),
         ...(this.ventaEventHandler &&
         this.dataSource.manager &&
         (await hasCardPaymentSchema(this.dataSource.manager))

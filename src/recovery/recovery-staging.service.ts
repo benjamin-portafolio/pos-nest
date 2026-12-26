@@ -125,6 +125,8 @@ export class RecoveryStagingService {
         recoveryError(422, 'invalid_sale_metadata');
       return;
     }
+    const legacyRounding =
+      entity === 'sale_payments' && !Object.hasOwn(row, 'cash_rounding_minor');
     const legacyCard =
       entity === 'sale_payments' &&
       ['cash', 'transfer'].includes(row.method as string) &&
@@ -150,6 +152,7 @@ export class RecoveryStagingService {
           !(legacyBarcode && k === 'barcode_source') &&
           !(legacyCash && k === 'shared_state') &&
           !(legacyCard && k === 'card_payment') &&
+          !(legacyRounding && k === 'cash_rounding_minor') &&
           (!legacyReplenishment ||
             !['current_supplier_id', 'target_stock_atomic'].includes(k)),
       ),
@@ -164,6 +167,7 @@ export class RecoveryStagingService {
         (legacyBarcode && key === 'barcode_source' && v === undefined) ||
         (legacyCash && key === 'shared_state' && v === undefined) ||
         (legacyCard && key === 'card_payment' && v === undefined) ||
+        (legacyRounding && key === 'cash_rounding_minor' && v === undefined) ||
         (legacyReplenishment &&
           v === undefined &&
           ['current_supplier_id', 'target_stock_atomic'].includes(key))

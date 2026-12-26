@@ -1,4 +1,5 @@
 import { CardPayment } from './card-payment';
+import { cashRoundingAdjustment } from './cash-rounding';
 import { ManualPriceMetadata } from './manual-price-metadata';
 import { LoyaltySaleSnapshot } from './loyalty-sale-snapshot';
 import { CashBindingPayload } from './cash-binding.payload';
@@ -312,7 +313,11 @@ export class VentaConfirmadaPayload {
     readonly pricingMode: 'normal' | 'offer' | null,
     readonly loyalty: LoyaltySaleSnapshot | null,
     readonly cardPayment: CardPayment | null,
+    readonly cashRoundingMinor: number | null,
   ) {}
+  get cashAmountMinor(): number {
+    return this.totalMinor + (this.cashRoundingMinor ?? 0);
+  }
   static fromJson(j: Record<string, unknown>): VentaConfirmadaPayload {
     if (
       !['cash', 'credit', 'transfer', 'card'].includes(
@@ -392,10 +397,25 @@ export class VentaConfirmadaPayload {
     const dependencies = j.dependency_event_ids.map((v) =>
       requiredUuidV4(v, 'dependency'),
     );
+    const rounding =
+      j.cash_rounding_minor == null ? null : j.cash_rounding_minor;
+    if (
+      rounding !== null &&
+      (j.payment_method !== 'cash' ||
+        typeof rounding !== 'number' ||
+        !Number.isSafeInteger(rounding) ||
+        rounding !== cashRoundingAdjustment(integer(j.total_minor)))
+    ) {
+      throw new Error('Redondeo en efectivo inválido.');
+    }
+    const cashAmount = integer(j.total_minor) + (rounding ?? 0);
+    if (rounding !== null && cashAmount > 0 && j.cash == null) {
+      throw new Error('Redondeo en efectivo sin caja.');
+    }
     const cash = CashBindingPayload.optional(
       j.cash,
       j.payment_method as string,
-      integer(j.total_minor),
+      cashAmount,
     );
     if (cash && !dependencies.includes(cash.openingEventId))
       dependencies.push(cash.openingEventId);
@@ -420,8 +440,8 @@ export class VentaConfirmadaPayload {
         (received !== total || change !== 0)) ||
       (credit
         ? total <= 0 || received !== 0 || change !== 0
-        : received < total ||
-          (card ? change !== 0 : change !== received - total)) ||
+        : received < cashAmount ||
+          (card ? change !== 0 : change !== received - cashAmount)) ||
       (clienteEventId != null && !dependencies.includes(clienteEventId)) ||
       new Set(lines.map((l) => l.sale_item_id)).size !== lines.length ||
       new Set(movements).size !== movements.length ||
@@ -446,16 +466,20 @@ export class VentaConfirmadaPayload {
       clienteNombre as string | null,
       credit ? (j.occurred_at_ms as number) : null,
       reference,
-      CashBindingPayload.optional(j.cash, j.payment_method as string, total),
+      cash,
       version ? (j.pricing_contract_version as 2 | 3) : null,
       version ? (j.pricing_mode as 'normal' | 'offer') : null,
       loyalty,
       card,
+      rounding,
     );
   }
   toJson(): Record<string, unknown> {
     return {
       ...(this.cash ? { cash: this.cash.toJson() } : {}),
+      ...(this.cashRoundingMinor === null
+        ? {}
+        : { cash_rounding_minor: this.cashRoundingMinor }),
       ...(this.loyalty ? { loyalty: this.loyalty.toJson() } : {}),
       ...(this.cardPayment ? { card_payment: this.cardPayment.toJson() } : {}),
       payment_id: this.paymentId,

@@ -1,3 +1,6 @@
+import { cashRoundingAdjustment } from './payloads/cash-rounding';
+import { CashOperationPayload } from './payloads/cash-operation.payload';
+import { CajaCerradaPayload } from './payloads/caja-cerrada.payload';
 import { CardPayment } from './payloads/card-payment';
 import { ConfirmedSaleHistory } from './payloads/confirmed-sale-history';
 import { VariantSupplierEntity } from '../entities/variant-supplier.entity';
@@ -601,6 +604,43 @@ integration('Venta efectivo PostgreSQL aislado', () => {
     expect(pull.events.some((v) => v.event_id === e.event_id)).toBe(true);
     expect(await db.manager.count(SalePaymentEntity)).toBe(1);
     expect(await db.manager.count(InventoryMovementEntity)).toBe(1);
+  });
+  it.each([49,50,12549,12550,12570,12600])('redondeo %s conserva venta y pago; cierre usa efectivo real', async (amount) => {
+    const open: PushEventDto = {
+      event_id: randomUUID(), aggregate_id: randomUUID(), aggregate_type: 'cash_session',
+      event_type: 'caja_abierta', device_id: 'tablet', user_id: 'user',
+      created_at_local: new Date().toISOString(), base_version: 1,
+      payload: {opening_minor: 10000, opened_at_ms: Date.now(), previous_close_event_id: null},
+    };
+    expect((await push(open)).status).toBe('accepted');
+    const e = sale();
+    const adjustment = cashRoundingAdjustment(amount), charged = amount + adjustment;
+    const lines = e.payload.lines as {snapshot: Record<string,unknown>}[];
+    lines[0].snapshot.unit_price_minor = amount;
+    e.payload.total_minor = amount;
+    e.payload.received_minor = 20000;
+    e.payload.change_minor = 20000 - charged;
+    e.payload.cash_rounding_minor = adjustment;
+    if (charged > 0) e.payload.cash = {session_id: open.aggregate_id, opening_event_id: open.event_id, movement_id: randomUUID()};
+    expect(VentaConfirmadaPayload.fromJson(e.payload).cashAmountMinor).toBe(charged);
+    expect((await push(e)).status).toBe('accepted');
+    expect((await push(e)).status).toBe('duplicate');
+    const payment = await db.manager.findOneByOrFail(SalePaymentEntity, {saleId: e.aggregate_id});
+    expect(payment.amountMinor).toBe(String(amount));
+    expect(payment.cashRoundingMinor).toBe(adjustment);
+    expect(payment.changeMinor).toBe(String(20000 - charged));
+    expect((await db.manager.findOneByOrFail(SaleEntity,{id:e.aggregate_id})).totalMinor).toBe(String(amount));
+    const rows = await db.manager.find(CashMovementEntity);
+    expect(rows.reduce((n,r) => n+Number(r.amountMinor),0)).toBe(charged);
+    const cash = CashOperationPayload.fromEvent(e);
+    const movements = cash ? [{movement_id: cash.cash.movementId,event_id:e.event_id,direction:'in',source_type:'sale_payment',source_id: payment.id,amount_minor:charged}] : [];
+    const close = CajaCerradaPayload.fromJson({opening_event_id:open.event_id, closed_at_ms:Date.now(), counted_minor:10000+charged,income_minor:String(charged), expense_minor:'0', expected_minor:String(10000+charged),difference_minor:'0',notes:null,movements});
+    const closing: PushEventDto = {...open, event_id: randomUUID(), event_type:'caja_cerrada',payload:close.toJson()};
+    expect((await push(closing)).status).toBe('accepted');
+    expect((await db.manager.findOneByOrFail(CashSessionEntity,{id:open.aggregate_id})).expectedMinor).toBe(String(10000+charged));
+    const pull = await service.pullEvents({since:0});
+    const pulled = pull.events.find(v=>v.event_id===e.event_id)!;
+    expect(VentaConfirmadaPayload.fromJson(pulled.payload).cashRoundingMinor).toBe(adjustment);
   });
   it('ventas concurrentes sin pérdida de saldo ni conflictos por versión', async () => {
     const results = await Promise.all(

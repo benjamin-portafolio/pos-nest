@@ -13,7 +13,7 @@ export class CashOperationPayload {
   static fromEvent(e: PushEventDto): CashOperationPayload | null {
     if(isSaleAdjustment(e.event_type)) {const p=(e.event_type===VentaAnuladaPayload.eventType?VentaAnuladaPayload.fromJson(e.payload):DevolucionVentaRegistradaPayload.fromJson(e.payload)).adjustment;return p.settlement.cash?new CashOperationPayload(CashBindingPayload.optional(p.settlement.cash,'cash',p.total_minor)!,'sale_adjustment',p.operation_id,'out',p.total_minor):null;}
     switch(e.event_type) {
-      case VentaConfirmadaPayload.eventType: { const p=VentaConfirmadaPayload.fromJson(e.payload); return p.cash ? new CashOperationPayload(p.cash,'sale_payment',p.paymentId!,'in',p.totalMinor) : null; }
+      case VentaConfirmadaPayload.eventType: { const p=VentaConfirmadaPayload.fromJson(e.payload); return p.cash ? new CashOperationPayload(p.cash,'sale_payment',p.paymentId!,'in',p.cashAmountMinor) : null; }
       case AbonoClienteRegistradoPayload.eventType: { const p=AbonoClienteRegistradoPayload.fromJson(e.payload); return p.cash ? new CashOperationPayload(p.cash,'customer_payment',e.aggregate_id,'in',p.amountMinor) : null; }
       case MovimientoFinancieroRegistradoPayload.eventType: { const p=MovimientoFinancieroRegistradoPayload.fromJson(e.payload); return p.cash ? new CashOperationPayload(p.cash,'financial_entry',e.aggregate_id,p.direction,p.amountMinor) : null; }
       default: return null;

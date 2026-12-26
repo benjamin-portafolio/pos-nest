@@ -206,7 +206,12 @@ export class CashEventHandler {
       origin.method !== 'cash' ||
       (origin instanceof SaleAdjustmentEntity
         ? origin.totalMinor
-        : origin.amountMinor) !== String(p.amountMinor) ||
+        : origin instanceof SalePaymentEntity
+          ? String(
+              BigInt(origin.amountMinor) +
+                BigInt(origin.cashRoundingMinor ?? 0),
+            )
+          : origin.amountMinor) !== String(p.amountMinor) ||
       origin.createdEventId !== e.event_id ||
       (origin instanceof FinancialEntryEntity &&
         origin.direction !== p.direction)
