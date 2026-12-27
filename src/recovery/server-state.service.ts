@@ -57,49 +57,59 @@ export class ServerStateService {
       ) {
         return fn(s, null, m);
       }
-      if (a.protocol !== '2' || !a.server || !a.generation)
-        recoveryError(426, 'client_upgrade_required');
-      if (s.server_instance_id !== a.server || s.generation_id !== a.generation)
-        recoveryError(409, 'generation_mismatch');
-      if (s.mode === 'recovering') recoveryError(423, 'server_recovering');
-      if (s.mode !== 'active') recoveryError(409, 'bootstrap_required');
-      if (!a.token || !/^[0-9a-f]{64}$/.test(a.token))
-        recoveryError(401, 'binding_required');
-      const [b] = await m.query(
-        'SELECT * FROM sync_bindings WHERE token_hash=$1 FOR SHARE',
-        [sha256(a.token)],
-      );
-      if (
-        !b ||
-        b.revoked ||
-        new Date(b.expires_at).getTime() <= Date.now() ||
-        b.server_instance_id !== s.server_instance_id ||
-        b.generation_id !== s.generation_id ||
-        b.device_id !== a.device
-      )
-        recoveryError(403, 'invalid_binding');
-      if (b.dataset_id === s.dataset_id) {
-        if (
-          String(b.baseline_high_watermark) !==
-          String(s.baseline_high_watermark)
-        )
-          recoveryError(403, 'invalid_binding');
-      } else {
-        const [d] = await m.query(
-          'SELECT recovery_id,source_dataset_id,generation_id,digest FROM recovery_datasets WHERE dataset_id=$1',
-          [b.dataset_id],
-        );
-        if (
-          !d ||
-          d.recovery_id !== null ||
-          d.source_dataset_id !== s.dataset_id ||
-          d.generation_id !== s.generation_id ||
-          d.digest !== b.bootstrap_digest ||
-          BigInt(b.baseline_high_watermark) < BigInt(s.baseline_high_watermark)
-        )
-          recoveryError(403, 'invalid_binding');
-      }
+      const b = await this.validateBinding(a, s, m);
       return fn(s, b, m);
     });
+  }
+  /** Reusable sobre un snapshot read-only para el directorio de perfiles. */
+  async validateBinding(
+    a: BusinessAccess,
+    s: any,
+    m: EntityManager,
+    lock = true,
+  ) {
+    if (a.protocol !== '2' || !a.server || !a.generation)
+      recoveryError(426, 'client_upgrade_required');
+    if (s.server_instance_id !== a.server || s.generation_id !== a.generation)
+      recoveryError(409, 'generation_mismatch');
+    if (s.mode === 'recovering') recoveryError(423, 'server_recovering');
+    if (s.mode !== 'active') recoveryError(409, 'bootstrap_required');
+    if (!a.token || !/^[0-9a-f]{64}$/.test(a.token))
+      recoveryError(401, 'binding_required');
+    const [b] = await m.query(
+      'SELECT * FROM sync_bindings WHERE token_hash=$1' +
+        (lock ? ' FOR SHARE' : ''),
+      [sha256(a.token)],
+    );
+    if (
+      !b ||
+      b.revoked ||
+      new Date(b.expires_at).getTime() <= Date.now() ||
+      b.server_instance_id !== s.server_instance_id ||
+      b.generation_id !== s.generation_id ||
+      b.device_id !== a.device
+    )
+      recoveryError(403, 'invalid_binding');
+    if (b.dataset_id === s.dataset_id) {
+      if (
+        String(b.baseline_high_watermark) !== String(s.baseline_high_watermark)
+      )
+        recoveryError(403, 'invalid_binding');
+    } else {
+      const [d] = await m.query(
+        'SELECT recovery_id,source_dataset_id,generation_id,digest FROM recovery_datasets WHERE dataset_id=$1',
+        [b.dataset_id],
+      );
+      if (
+        !d ||
+        d.recovery_id !== null ||
+        d.source_dataset_id !== s.dataset_id ||
+        d.generation_id !== s.generation_id ||
+        d.digest !== b.bootstrap_digest ||
+        BigInt(b.baseline_high_watermark) < BigInt(s.baseline_high_watermark)
+      )
+        recoveryError(403, 'invalid_binding');
+    }
+    return b;
   }
 }

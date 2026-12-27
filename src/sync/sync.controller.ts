@@ -1,3 +1,4 @@
+import { DeviceProfileRegistryService } from '../device-profiles/device-profile-registry.service';
 import { UseGuards, BadRequestException } from '@nestjs/common';
 import { CashSupervisorGuard } from './cash-supervisor.guard';
 import { ServerStateService } from '../recovery/server-state.service';
@@ -29,6 +30,7 @@ export class SyncController {
   constructor(
     private readonly syncService: SyncService,
     @Optional() private readonly serverState?: ServerStateService,
+    @Optional() private readonly deviceRegistry?: DeviceProfileRegistryService,
   ) {}
 
   @Get('health')
@@ -36,13 +38,16 @@ export class SyncController {
     const health = await this.syncService.health();
     if (!this.serverState) return health;
     const state = await this.serverState.status();
+    const registry = await this.deviceRegistry?.health();
     return {
       ...health,
       ...state,
+      ...registry,
       capabilities: [
         ...health.capabilities,
         'recovery_transport_v1',
         'sync_identity_v2',
+        ...(registry?.device_registry?.status === 'ready' ? ['device_profiles_v1'] : []),
         ...(state.baseline_bootstrap_required
           ? ['baseline_bootstrap_required']
           : []),

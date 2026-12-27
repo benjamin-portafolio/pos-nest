@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { DeviceProfileRegistryService } from '../device-profiles/device-profile-registry.service';
+import { Injectable, Optional } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { RecoveryEligibilityService } from './recovery-eligibility.service';
 import { isUuid } from './recovery-contract';
@@ -25,6 +26,7 @@ export class RecoveryAdministrationService {
   constructor(
     private readonly db: DataSource,
     private readonly eligibility: RecoveryEligibilityService,
+    @Optional() private readonly deviceRegistry?: DeviceProfileRegistryService,
   ) {}
 
   private atDestination<T>(
@@ -97,6 +99,26 @@ export class RecoveryAdministrationService {
         before === undefined ? [] : [before],
       );
       const events = rows.slice(0, 30);
+      // Resolución agrupada bajo el guard admin existente; sin usar credenciales de dispositivos.
+      if (
+        this.deviceRegistry &&
+        (await this.deviceRegistry.schemaAvailable(m))
+      ) {
+        const [registry] = await m.query(
+          'SELECT * FROM device_registry_state WHERE singleton FOR SHARE',
+        );
+        if (registry?.status === 'ready') {
+          const profiles = await m.query(
+            `SELECT device_id,coalesce(custom_name,model_label||' #'||model_sequence::text) AS display_name FROM device_profiles WHERE registry_id=$1 AND device_id=ANY($2::text[])`,
+            [registry.registry_id, events.map((e) => e.device_id)],
+          );
+          const names = new Map(
+            profiles.map((p) => [p.device_id, p.display_name]),
+          );
+          for (const event of events)
+            event.device_name = names.get(event.device_id) ?? event.device_id;
+        }
+      }
       return {
         protocol_version: 1,
         server_instance_id: s.server_instance_id,

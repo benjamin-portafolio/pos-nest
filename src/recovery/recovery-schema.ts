@@ -46,6 +46,11 @@ export const BUSINESS_TABLES = [
   'variant_suppliers',
 ] as const;
 export const TECHNICAL_TABLES = [
+  'device_registry_state',
+  'device_model_counters',
+  'device_profiles',
+  'device_profile_requests',
+  'device_profile_adoptions',
   'barcode_allocator',
   'barcode_blocks',
   'barcode_issues',
@@ -78,6 +83,7 @@ export const SCHEMA_FINGERPRINT_SQL = `SELECT encode(sha256(convert_to(string_ag
 ) s`;
 
 export const ADMITTED_MIGRATIONS = [
+  'CreateDeviceProfiles1798243200000',
   'AddLinePricing1797552000000',
   'AddCardPayments1797724800000',
   'AddCashRounding1798156800000',

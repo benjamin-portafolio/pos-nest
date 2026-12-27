@@ -1,0 +1,1167 @@
+{
+  "contract_revision": 2,
+  "cases": [
+    {
+      "id": "null",
+      "kind": "alias",
+      "input": null,
+      "expected": null
+    },
+    {
+      "id": "empty",
+      "kind": "alias",
+      "input": "",
+      "expected": null
+    },
+    {
+      "id": "spaces",
+      "kind": "alias",
+      "input": "\u00a0 \u3000",
+      "expected": null
+    },
+    {
+      "id": "nfc",
+      "kind": "alias",
+      "input": "  Cafe\u0301  ",
+      "expected": "Caf\u00e9"
+    },
+    {
+      "id": "emoji",
+      "kind": "alias",
+      "input": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb Caja",
+      "expected": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb Caja"
+    },
+    {
+      "id": "inner-spaces",
+      "kind": "alias",
+      "input": "Caja  Norte",
+      "expected": "Caja  Norte"
+    },
+    {
+      "id": "alias80",
+      "kind": "alias",
+      "input": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "expected": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    },
+    {
+      "id": "nfc80",
+      "kind": "alias",
+      "input": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+      "expected": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+    },
+    {
+      "id": "case",
+      "kind": "alias",
+      "input": "CAJA",
+      "expected": "CAJA"
+    },
+    {
+      "id": "alias81",
+      "kind": "alias",
+      "input": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "error": "name_too_long"
+    },
+    {
+      "id": "type",
+      "kind": "alias",
+      "input": 12,
+      "error": "invalid_name"
+    },
+    {
+      "id": "newline",
+      "kind": "alias",
+      "input": "Caja\n",
+      "error": "invalid_name"
+    },
+    {
+      "id": "tab",
+      "kind": "alias",
+      "input": "\tCaja",
+      "error": "invalid_name"
+    },
+    {
+      "id": "nul",
+      "kind": "alias",
+      "input": "Caja\u0000",
+      "error": "invalid_name"
+    },
+    {
+      "id": "c1",
+      "kind": "alias",
+      "input": "Caja\u0085",
+      "error": "invalid_name"
+    },
+    {
+      "id": "bidi",
+      "kind": "alias",
+      "input": "Caja\u202e",
+      "error": "invalid_name"
+    },
+    {
+      "id": "separator",
+      "kind": "alias",
+      "input": "Caja\u2028",
+      "error": "invalid_name"
+    },
+    {
+      "id": "zwsp",
+      "kind": "alias",
+      "input": "\u200b",
+      "error": "invalid_name"
+    },
+    {
+      "id": "bom",
+      "kind": "alias",
+      "input": "\ufeffCaja",
+      "error": "invalid_name"
+    },
+    {
+      "id": "surrogate",
+      "kind": "alias",
+      "input": "\ud800",
+      "error": "invalid_name"
+    },
+    {
+      "id": "samsung",
+      "kind": "model",
+      "input": {
+        "platform": "android",
+        "manufacturer": " Samsung ",
+        "model_code": "SM-X110",
+        "model_label": "Galaxy  Tab A9"
+      },
+      "expected": {
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+        "model_label": "Samsung Galaxy Tab A9"
+      }
+    },
+    {
+      "id": "same-key-case",
+      "kind": "model",
+      "input": {
+        "platform": "android",
+        "manufacturer": "SAMSUNG",
+        "model_code": "sm-x110",
+        "model_label": "SAMSUNG Tab"
+      },
+      "expected": {
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "SAMSUNG",
+          "model_code": "sm-x110",
+          "model_label": "SAMSUNG Tab"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+        "model_label": "SAMSUNG Tab"
+      }
+    },
+    {
+      "id": "punctuation",
+      "kind": "model",
+      "input": {
+        "platform": "android",
+        "manufacturer": "Samsung",
+        "model_code": "SMX110",
+        "model_label": null
+      },
+      "expected": {
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SMX110",
+          "model_label": null
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"samsung\",\"smx110\"]",
+        "model_label": "Samsung SMX110"
+      }
+    },
+    {
+      "id": "unicode-model",
+      "kind": "model",
+      "input": {
+        "platform": "android",
+        "manufacturer": "Cafe\u0301",
+        "model_code": "A\u00a0 9",
+        "model_label": null
+      },
+      "expected": {
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Caf\u00e9",
+          "model_code": "A 9",
+          "model_label": null
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"caf\u00e9\",\"a 9\"]",
+        "model_label": "Caf\u00e9 A 9"
+      }
+    },
+    {
+      "id": "fallback-android",
+      "kind": "model",
+      "input": {
+        "platform": "android",
+        "manufacturer": null,
+        "model_code": null,
+        "model_label": null
+      },
+      "expected": {
+        "metadata": {
+          "platform": "android",
+          "manufacturer": null,
+          "model_code": null,
+          "model_label": null
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"unknown\",null,null]",
+        "model_label": "Equipo Android"
+      }
+    },
+    {
+      "id": "fallback-ios",
+      "kind": "model",
+      "input": {
+        "platform": "ios",
+        "manufacturer": null,
+        "model_code": null,
+        "model_label": null
+      },
+      "expected": {
+        "metadata": {
+          "platform": "ios",
+          "manufacturer": null,
+          "model_code": null,
+          "model_label": null
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"ios\",\"unknown\",null,null]",
+        "model_label": "Equipo iOS"
+      }
+    },
+    {
+      "id": "fallback-macos",
+      "kind": "model",
+      "input": {
+        "platform": "macos",
+        "manufacturer": null,
+        "model_code": null,
+        "model_label": null
+      },
+      "expected": {
+        "metadata": {
+          "platform": "macos",
+          "manufacturer": null,
+          "model_code": null,
+          "model_label": null
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"macos\",\"unknown\",null,null]",
+        "model_label": "Equipo macOS"
+      }
+    },
+    {
+      "id": "fallback-windows",
+      "kind": "model",
+      "input": {
+        "platform": "windows",
+        "manufacturer": null,
+        "model_code": null,
+        "model_label": null
+      },
+      "expected": {
+        "metadata": {
+          "platform": "windows",
+          "manufacturer": null,
+          "model_code": null,
+          "model_label": null
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"windows\",\"unknown\",null,null]",
+        "model_label": "Equipo Windows"
+      }
+    },
+    {
+      "id": "fallback-unknown",
+      "kind": "model",
+      "input": {
+        "platform": "unknown",
+        "manufacturer": null,
+        "model_code": null,
+        "model_label": null
+      },
+      "expected": {
+        "metadata": {
+          "platform": "unknown",
+          "manufacturer": null,
+          "model_code": null,
+          "model_label": null
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"unknown\",\"unknown\",null,null]",
+        "model_label": "Dispositivo"
+      }
+    },
+    {
+      "id": "generic-code",
+      "kind": "model",
+      "input": {
+        "platform": "windows",
+        "manufacturer": "Default String",
+        "model_code": "System Product Name",
+        "model_label": "No usar"
+      },
+      "expected": {
+        "metadata": {
+          "platform": "windows",
+          "manufacturer": null,
+          "model_code": null,
+          "model_label": "No usar"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"windows\",\"unknown\",null,null]",
+        "model_label": "Equipo Windows"
+      }
+    },
+    {
+      "id": "ios",
+      "kind": "model",
+      "input": {
+        "platform": "ios",
+        "manufacturer": "Apple",
+        "model_code": "iPad14,8",
+        "model_label": "iPad Air"
+      },
+      "expected": {
+        "metadata": {
+          "platform": "ios",
+          "manufacturer": "Apple",
+          "model_code": "iPad14,8",
+          "model_label": "iPad Air"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"ios\",\"known\",\"apple\",\"ipad14,8\"]",
+        "model_label": "Apple iPad Air"
+      }
+    },
+    {
+      "id": "invalid-platform",
+      "kind": "model",
+      "input": {
+        "platform": "linux",
+        "manufacturer": null,
+        "model_code": null,
+        "model_label": null
+      },
+      "error": "invalid_metadata"
+    },
+    {
+      "id": "metadata-control",
+      "kind": "model",
+      "input": {
+        "platform": "android",
+        "manufacturer": null,
+        "model_code": "bad\n",
+        "model_label": null
+      },
+      "error": "invalid_metadata"
+    },
+    {
+      "id": "metadata-limit",
+      "kind": "model",
+      "input": {
+        "platform": "android",
+        "manufacturer": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "model_code": "A",
+        "model_label": null
+      },
+      "error": "invalid_metadata"
+    },
+    {
+      "id": "wire-register",
+      "kind": "register",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        }
+      },
+      "expected": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        }
+      }
+    },
+    {
+      "id": "wire-edit",
+      "kind": "edit",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "2",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "expected_profile_revision": "1",
+        "custom_name": "Caja principal"
+      },
+      "expected": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "2",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "expected_profile_revision": "1",
+        "custom_name": "Caja principal"
+      }
+    },
+    {
+      "id": "wire-profile",
+      "kind": "profile",
+      "input": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "device_id": "device_legacy-1",
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+        "model_label": "Samsung Galaxy Tab A9",
+        "model_sequence": "1",
+        "automatic_name": "Samsung Galaxy Tab A9 #1",
+        "custom_name": null,
+        "display_name": "Samsung Galaxy Tab A9 #1",
+        "profile_revision": "1"
+      },
+      "expected": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "device_id": "device_legacy-1",
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+        "model_label": "Samsung Galaxy Tab A9",
+        "model_sequence": "1",
+        "automatic_name": "Samsung Galaxy Tab A9 #1",
+        "custom_name": null,
+        "display_name": "Samsung Galaxy Tab A9 #1",
+        "profile_revision": "1"
+      }
+    },
+    {
+      "id": "wire-confirmation",
+      "kind": "confirmation",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "profile": {
+          "contract_version": 1,
+          "scope": {
+            "registry_id": "11111111-1111-4111-8111-111111111111",
+            "server_instance_id": "22222222-2222-4222-8222-222222222222",
+            "generation_id": "33333333-3333-4333-8333-333333333333"
+          },
+          "device_id": "device_legacy-1",
+          "metadata": {
+            "platform": "android",
+            "manufacturer": "Samsung",
+            "model_code": "SM-X110",
+            "model_label": "Galaxy Tab A9"
+          },
+          "model_key_version": 1,
+          "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+          "model_label": "Samsung Galaxy Tab A9",
+          "model_sequence": "1",
+          "automatic_name": "Samsung Galaxy Tab A9 #1",
+          "custom_name": null,
+          "display_name": "Samsung Galaxy Tab A9 #1",
+          "profile_revision": "1"
+        },
+        "directory_revision": "1"
+      },
+      "expected": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "profile": {
+          "contract_version": 1,
+          "scope": {
+            "registry_id": "11111111-1111-4111-8111-111111111111",
+            "server_instance_id": "22222222-2222-4222-8222-222222222222",
+            "generation_id": "33333333-3333-4333-8333-333333333333"
+          },
+          "device_id": "device_legacy-1",
+          "metadata": {
+            "platform": "android",
+            "manufacturer": "Samsung",
+            "model_code": "SM-X110",
+            "model_label": "Galaxy Tab A9"
+          },
+          "model_key_version": 1,
+          "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+          "model_label": "Samsung Galaxy Tab A9",
+          "model_sequence": "1",
+          "automatic_name": "Samsung Galaxy Tab A9 #1",
+          "custom_name": null,
+          "display_name": "Samsung Galaxy Tab A9 #1",
+          "profile_revision": "1"
+        },
+        "directory_revision": "1"
+      }
+    },
+    {
+      "id": "wire-directory",
+      "kind": "directory",
+      "input": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "directory_revision": "1",
+        "items": [
+          {
+            "contract_version": 1,
+            "scope": {
+              "registry_id": "11111111-1111-4111-8111-111111111111",
+              "server_instance_id": "22222222-2222-4222-8222-222222222222",
+              "generation_id": "33333333-3333-4333-8333-333333333333"
+            },
+            "device_id": "device_legacy-1",
+            "metadata": {
+              "platform": "android",
+              "manufacturer": "Samsung",
+              "model_code": "SM-X110",
+              "model_label": "Galaxy Tab A9"
+            },
+            "model_key_version": 1,
+            "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+            "model_label": "Samsung Galaxy Tab A9",
+            "model_sequence": "1",
+            "automatic_name": "Samsung Galaxy Tab A9 #1",
+            "custom_name": null,
+            "display_name": "Samsung Galaxy Tab A9 #1",
+            "profile_revision": "1"
+          }
+        ],
+        "next_cursor": null
+      },
+      "expected": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "directory_revision": "1",
+        "items": [
+          {
+            "contract_version": 1,
+            "scope": {
+              "registry_id": "11111111-1111-4111-8111-111111111111",
+              "server_instance_id": "22222222-2222-4222-8222-222222222222",
+              "generation_id": "33333333-3333-4333-8333-333333333333"
+            },
+            "device_id": "device_legacy-1",
+            "metadata": {
+              "platform": "android",
+              "manufacturer": "Samsung",
+              "model_code": "SM-X110",
+              "model_label": "Galaxy Tab A9"
+            },
+            "model_key_version": 1,
+            "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+            "model_label": "Samsung Galaxy Tab A9",
+            "model_sequence": "1",
+            "automatic_name": "Samsung Galaxy Tab A9 #1",
+            "custom_name": null,
+            "display_name": "Samsung Galaxy Tab A9 #1",
+            "profile_revision": "1"
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "no-device-body",
+      "kind": "register",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        },
+        "device_id": "other"
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "version",
+      "kind": "register",
+      "input": {
+        "contract_version": 2,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        }
+      },
+      "error": "unsupported_contract"
+    },
+    {
+      "id": "no-leading-zero",
+      "kind": "edit",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "2",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "expected_profile_revision": "01",
+        "custom_name": "Caja principal"
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "unsafe-number",
+      "kind": "edit",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": 9007199254740993,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "expected_profile_revision": "1",
+        "custom_name": "Caja principal"
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "bigint",
+      "kind": "edit",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "9223372036854775808",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "expected_profile_revision": "1",
+        "custom_name": "Caja principal"
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "frozen-number",
+      "kind": "profile",
+      "input": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "device_id": "device_legacy-1",
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+        "model_label": "Samsung Galaxy Tab A9",
+        "model_sequence": "1",
+        "automatic_name": "Samsung Galaxy Tab A9 #2",
+        "custom_name": null,
+        "display_name": "Samsung Galaxy Tab A9 #1",
+        "profile_revision": "1"
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "reset",
+      "kind": "edit",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "2",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "expected_profile_revision": "1",
+        "custom_name": "  "
+      },
+      "expected": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "2",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "expected_profile_revision": "1",
+        "custom_name": null
+      }
+    },
+    {
+      "id": "exact-bigint",
+      "kind": "confirmation",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "profile": {
+          "contract_version": 1,
+          "scope": {
+            "registry_id": "11111111-1111-4111-8111-111111111111",
+            "server_instance_id": "22222222-2222-4222-8222-222222222222",
+            "generation_id": "33333333-3333-4333-8333-333333333333"
+          },
+          "device_id": "device_legacy-1",
+          "metadata": {
+            "platform": "android",
+            "manufacturer": "Samsung",
+            "model_code": "SM-X110",
+            "model_label": "Galaxy Tab A9"
+          },
+          "model_key_version": 1,
+          "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+          "model_label": "Samsung Galaxy Tab A9",
+          "model_sequence": "1",
+          "automatic_name": "Samsung Galaxy Tab A9 #1",
+          "custom_name": null,
+          "display_name": "Samsung Galaxy Tab A9 #1",
+          "profile_revision": "9007199254740993"
+        },
+        "directory_revision": "1"
+      },
+      "expected": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "profile": {
+          "contract_version": 1,
+          "scope": {
+            "registry_id": "11111111-1111-4111-8111-111111111111",
+            "server_instance_id": "22222222-2222-4222-8222-222222222222",
+            "generation_id": "33333333-3333-4333-8333-333333333333"
+          },
+          "device_id": "device_legacy-1",
+          "metadata": {
+            "platform": "android",
+            "manufacturer": "Samsung",
+            "model_code": "SM-X110",
+            "model_label": "Galaxy Tab A9"
+          },
+          "model_key_version": 1,
+          "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+          "model_label": "Samsung Galaxy Tab A9",
+          "model_sequence": "1",
+          "automatic_name": "Samsung Galaxy Tab A9 #1",
+          "custom_name": null,
+          "display_name": "Samsung Galaxy Tab A9 #1",
+          "profile_revision": "9007199254740993"
+        },
+        "directory_revision": "1"
+      }
+    },
+    {
+      "id": "page-wrong-scope",
+      "kind": "directory",
+      "input": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "directory_revision": "1",
+        "items": [
+          {
+            "contract_version": 1,
+            "scope": {
+              "registry_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "server_instance_id": "22222222-2222-4222-8222-222222222222",
+              "generation_id": "33333333-3333-4333-8333-333333333333"
+            },
+            "device_id": "device_legacy-1",
+            "metadata": {
+              "platform": "android",
+              "manufacturer": "Samsung",
+              "model_code": "SM-X110",
+              "model_label": "Galaxy Tab A9"
+            },
+            "model_key_version": 1,
+            "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+            "model_label": "Samsung Galaxy Tab A9",
+            "model_sequence": "1",
+            "automatic_name": "Samsung Galaxy Tab A9 #1",
+            "custom_name": null,
+            "display_name": "Samsung Galaxy Tab A9 #1",
+            "profile_revision": "1"
+          }
+        ],
+        "next_cursor": null
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "page-duplicate",
+      "kind": "directory",
+      "input": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "directory_revision": "1",
+        "items": [
+          {
+            "contract_version": 1,
+            "scope": {
+              "registry_id": "11111111-1111-4111-8111-111111111111",
+              "server_instance_id": "22222222-2222-4222-8222-222222222222",
+              "generation_id": "33333333-3333-4333-8333-333333333333"
+            },
+            "device_id": "device_legacy-1",
+            "metadata": {
+              "platform": "android",
+              "manufacturer": "Samsung",
+              "model_code": "SM-X110",
+              "model_label": "Galaxy Tab A9"
+            },
+            "model_key_version": 1,
+            "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+            "model_label": "Samsung Galaxy Tab A9",
+            "model_sequence": "1",
+            "automatic_name": "Samsung Galaxy Tab A9 #1",
+            "custom_name": null,
+            "display_name": "Samsung Galaxy Tab A9 #1",
+            "profile_revision": "1"
+          },
+          {
+            "contract_version": 1,
+            "scope": {
+              "registry_id": "11111111-1111-4111-8111-111111111111",
+              "server_instance_id": "22222222-2222-4222-8222-222222222222",
+              "generation_id": "33333333-3333-4333-8333-333333333333"
+            },
+            "device_id": "device_legacy-1",
+            "metadata": {
+              "platform": "android",
+              "manufacturer": "Samsung",
+              "model_code": "SM-X110",
+              "model_label": "Galaxy Tab A9"
+            },
+            "model_key_version": 1,
+            "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+            "model_label": "Samsung Galaxy Tab A9",
+            "model_sequence": "1",
+            "automatic_name": "Samsung Galaxy Tab A9 #1",
+            "custom_name": null,
+            "display_name": "Samsung Galaxy Tab A9 #1",
+            "profile_revision": "1"
+          }
+        ],
+        "next_cursor": null
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "empty-next-page",
+      "kind": "directory",
+      "input": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "directory_revision": "1",
+        "items": [],
+        "next_cursor": "abc"
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "response-forward-compatible",
+      "kind": "profile",
+      "input": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "device_id": "device_legacy-1",
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+        "model_label": "Samsung Galaxy Tab A9",
+        "model_sequence": "1",
+        "automatic_name": "Samsung Galaxy Tab A9 #1",
+        "custom_name": null,
+        "display_name": "Samsung Galaxy Tab A9 #1",
+        "profile_revision": "1",
+        "future_field": true
+      },
+      "expected": {
+        "contract_version": 1,
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "device_id": "device_legacy-1",
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        },
+        "model_key_version": 1,
+        "model_key": "[1,\"android\",\"known\",\"samsung\",\"sm-x110\"]",
+        "model_label": "Samsung Galaxy Tab A9",
+        "model_sequence": "1",
+        "automatic_name": "Samsung Galaxy Tab A9 #1",
+        "custom_name": null,
+        "display_name": "Samsung Galaxy Tab A9 #1",
+        "profile_revision": "1"
+      }
+    },
+    {
+      "id": "missing-nullable",
+      "kind": "register",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "metadata": {
+          "platform": "android",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        }
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "wire-error",
+      "kind": "error",
+      "input": {
+        "contract_version": 1,
+        "code": "revision_conflict",
+        "request_id": null,
+        "current_profile": null,
+        "retry_after_seconds": null
+      },
+      "expected": {
+        "contract_version": 1,
+        "code": "revision_conflict",
+        "request_id": null,
+        "current_profile": null,
+        "retry_after_seconds": null
+      }
+    },
+    {
+      "id": "future-error",
+      "kind": "error",
+      "input": {
+        "contract_version": 1,
+        "code": "future_error_code",
+        "request_id": null,
+        "current_profile": null,
+        "retry_after_seconds": null
+      },
+      "expected": {
+        "contract_version": 1,
+        "code": "future_error_code",
+        "request_id": null,
+        "current_profile": null,
+        "retry_after_seconds": null
+      }
+    },
+    {
+      "id": "invalid-retry",
+      "kind": "error",
+      "input": {
+        "contract_version": 1,
+        "code": "revision_conflict",
+        "request_id": null,
+        "current_profile": null,
+        "retry_after_seconds": 301
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "array-register",
+      "kind": "register",
+      "input": [],
+      "error": "invalid_contract"
+    },
+    {
+      "id": "bool-alias",
+      "kind": "alias",
+      "input": true,
+      "error": "invalid_name"
+    },
+    {
+      "id": "numeric-profile",
+      "kind": "profile",
+      "input": {
+        "contract_version": 1
+      },
+      "error": "invalid_contract"
+    },
+    {
+      "id": "json-integer-valued-number",
+      "kind": "register",
+      "input": {
+        "contract_version": 1.0,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        }
+      },
+      "expected": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333"
+        },
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        }
+      }
+    },
+    {
+      "id": "closed-scope",
+      "kind": "register",
+      "input": {
+        "contract_version": 1,
+        "request_id": "44444444-4444-4444-8444-444444444444",
+        "local_revision": "1",
+        "scope": {
+          "registry_id": "11111111-1111-4111-8111-111111111111",
+          "server_instance_id": "22222222-2222-4222-8222-222222222222",
+          "generation_id": "33333333-3333-4333-8333-333333333333",
+          "device_id": "victim"
+        },
+        "metadata": {
+          "platform": "android",
+          "manufacturer": "Samsung",
+          "model_code": "SM-X110",
+          "model_label": "Galaxy Tab A9"
+        }
+      },
+      "error": "invalid_contract"
+    }
+  ]
+}

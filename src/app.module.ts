@@ -1,3 +1,10 @@
+import { DeviceRegistryStateEntity } from './device-profiles/entities/device-registry-state.entity';
+import { DeviceModelCounterEntity } from './device-profiles/entities/device-model-counters.entity';
+import { DeviceProfileEntity } from './device-profiles/entities/device-profiles.entity';
+import { DeviceProfileRequestEntity } from './device-profiles/entities/device-profile-requests.entity';
+import { DeviceProfileAdoptionEntity } from './device-profiles/entities/device-profile-adoptions.entity';
+import { DeviceProfilesModule } from './device-profiles/device-profiles.module';
+import { CreateDeviceProfiles1798243200000 } from './migrations/1798243200000-CreateDeviceProfiles';
 import { AddCashRounding1798156800000 } from './migrations/1798156800000-AddCashRounding';
 import { AddCardPayments1797724800000 } from './migrations/1797724800000-AddCardPayments';
 import { AddLinePricing1797552000000 } from './migrations/1797552000000-AddLinePricing';
@@ -121,6 +128,7 @@ import { FinancialReportController } from './reports/financial-report.controller
 
 @Module({
   imports: [
+    DeviceProfilesModule,
     ConfigModule.forRoot({
       isGlobal: true,
       ignoreEnvFile: process.env.POS_IGNORE_ENV_FILE === '1',
@@ -138,6 +146,7 @@ import { FinancialReportController } from './reports/financial-report.controller
         synchronize: false,
         // Registro para ejecución explícita; nunca ejecutar migraciones al arrancar.
         migrations: [
+          CreateDeviceProfiles1798243200000,
           AddCashRounding1798156800000,
           AddCardPayments1797724800000,
           AddLinePricing1797552000000,
@@ -165,6 +174,11 @@ import { FinancialReportController } from './reports/financial-report.controller
         ],
         migrationsRun: false,
         entities: [
+          DeviceRegistryStateEntity,
+          DeviceModelCounterEntity,
+          DeviceProfileEntity,
+          DeviceProfileRequestEntity,
+          DeviceProfileAdoptionEntity,
           CustomerCardAssignmentEntity,
           LoyaltyMovementEntity,
           CustomerCardBatchEntity,
