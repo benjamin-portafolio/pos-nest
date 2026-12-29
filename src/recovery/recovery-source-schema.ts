@@ -71,6 +71,18 @@ const recognizedSourceV22Fingerprints = new Set([
   'f99bb60dc7db1c800e9dd72a147d598e71c329129fc6477eafdba0221659b9e7',
 ]);
 
+// Flutter v23: cash rounding; fresh and physical migration routes accredited by
+// recovery_source_schema_test.dart. See recovery_v23/accreditation.json.
+const recognizedSourceV23Fingerprints = new Set([
+  'dae8d09ca77ab978c63055c2563f6c4bf01833c695e4b21a1d553bb385195816',
+  '38c5e39bccb728b1c89484bdfb48c8d58363cdaaf186d8fa7c384292b133ff2a',
+  '98293dbbc4e53f95193b8a4524143fc68fb8e877d4051880f8bf4928f3c75ca5',
+  '1c3ee00537df50c8b73519d642973242a7af00feca7fd7803f346e5da34c155d',
+  'b5825551d4bb1a88eb6fc2de94654b083bca6cbfece165bf8ade7b2724f6eda2',
+  '1d1bede22713d99e30677d0921ba5a3c2e25c3bae60336ae5334dd36657762b5',
+  '723f0bcbaac5a8f68c0ab5f0a1ed73935070c061f1114fd40f38a09aadf443d5',
+]);
+
 export function isRecognizedRecoverySource(source: {
   schema_version: number;
   schema_fingerprint: string;
@@ -84,6 +96,7 @@ export function isRecognizedRecoverySource(source: {
     [20, recognizedSourceV20Fingerprints],
     [21, recognizedSourceV21Fingerprints],
     [22, recognizedSourceV22Fingerprints],
+    [23, recognizedSourceV23Fingerprints],
   ]);
   return (
     versions.get(source.schema_version)?.has(source.schema_fingerprint) ?? false

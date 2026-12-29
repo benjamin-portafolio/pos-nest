@@ -160,3 +160,44 @@ describe('tarjeta v22: huellas acreditadas Flutter', () => {
     ).toBe(false);
   });
 });
+
+describe('redondeo v23: huellas físicas acreditadas Flutter', () => {
+  const signatures = JSON.parse(
+    readFileSync(
+      join(process.cwd(), 'test/fixtures/recovery_v23/source-signatures.json'),
+      'utf8',
+    ),
+  ) as Record<string, string>;
+  test.each(Object.entries(signatures))(
+    'acepta %s exclusivamente como v23',
+    (_, schema_fingerprint) => {
+      expect(
+        isRecognizedRecoverySource({ schema_version: 23, schema_fingerprint }),
+      ).toBe(true);
+      for (const schema_version of [10, 11, 12, 18, 19, 20, 21, 22, 24]) {
+        expect(
+          isRecognizedRecoverySource({ schema_version, schema_fingerprint }),
+        ).toBe(false);
+      }
+    },
+  );
+  test('rechaza huella desconocida y esquemas anteriores reetiquetados v23', () => {
+    const previous = JSON.parse(
+      readFileSync(
+        join(
+          process.cwd(),
+          'test/fixtures/recovery_v22/source-signatures.json',
+        ),
+        'utf8',
+      ),
+    ) as Record<string, string>;
+    for (const schema_fingerprint of [
+      'f'.repeat(64),
+      ...Object.values(previous),
+    ]) {
+      expect(
+        isRecognizedRecoverySource({ schema_version: 23, schema_fingerprint }),
+      ).toBe(false);
+    }
+  });
+});

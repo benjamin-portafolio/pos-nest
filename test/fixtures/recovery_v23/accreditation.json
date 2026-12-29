@@ -1,0 +1,22 @@
+{
+  "date_local": "2026-12-28",
+  "flutter_head": "8282fb677f23bba887b4672664d29826f678786d",
+  "flutter": "3.41.6",
+  "dart": "3.11.4",
+  "source_schema_version": 23,
+  "route_count": 8,
+  "distinct_fingerprints": 7,
+  "source_signatures_sha256": "8163a458a6e71e258b8cf2f03b0872fdea0827997702881cf47c4623ee73facd",
+  "physical_accreditation": "Fresh Drift schema plus v8,v10,v11,v12,v13,v14,v15 through prepareAppDatabase; exact physical DDL fingerprints. v22 transaction rollback/conservation/reopen and backup/restore exercised. No user database.",
+  "source_files_sha256": {
+    "test/data/local/recovery/recovery_source_schema_test.dart": "f4623af4f4d04b61cb9fd7436f5027d9401c64cec7d0a82b9e820fda2b798b5a",
+    "test/data/local/drift/cash_rounding_migration_test.dart": "4af009de0f511283e78b1e5681f1eb8772c3c6186d0dea72354c63bee6d19136",
+    "test/data/local/drift/cash_rounding_backup_test.dart": "bb1ce61749e80be7cf7524c04b01e6b244ff166cd23ec8442dacb2df4835127a",
+    "lib/data/local/drift/cash_rounding_schema.dart": "7e26b8288ae4ebc3805b5d4f55ab6308d7e51fc0271fb2a597c88a379cb5c757",
+    "lib/data/local/drift/offer_pricing_schema.dart": "83ddcb7ef74057db144e9c9fa296321a159c9fa2fcb1ceb66327a3459ee807a9",
+    "lib/data/local/drift/app_database.dart": "c2bf014d96dff3ac85973b7d11b4b3a175fd7367aef2b88befc8efdd2fb2492f",
+    "pubspec.lock": "c0062c46755c4fd95db6d2e35be89634651ac4be22746daa0da8bb9b561c47b7"
+  },
+  "evidence_in_vault": "08 - Roadmap/Nombres de dispositivos/S5/v23-20261228/evidencia/flutter-huellas-v23.log",
+  "schema_definition_changed": false
+}
